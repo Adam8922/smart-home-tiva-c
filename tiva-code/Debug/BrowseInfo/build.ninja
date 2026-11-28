@@ -1,0 +1,163 @@
+##IAR Ninja build file
+
+
+#Rules
+rule COMPILER_XCL
+  command = C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\XclFileGenerator.exe $xclcommand -f "$rspfile_name"
+  description = IAR_NEW_TOOL+++COMPILER_XCL+++$in+++C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\XclFileGenerator.exe $flags
+  rspfile = $rspfile_name
+  rspfile_content = $flags
+
+rule INDEXER
+  command = C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\SourceIndexer.exe $flags
+  depfile = $out.dep
+  description = IAR_NEW_TOOL+++INDEXER+++$out+++C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\SourceIndexer.exe $flags
+
+rule MAKEBROWSE
+  command = C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\makeBrowseData.exe $flags
+  description = IAR_NEW_TOOL+++MAKEBROWSE+++$out+++C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\makeBrowseData.exe $flags
+
+rule PDBLINK
+  command = C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\PbdLink.exe $flags
+  description = IAR_NEW_TOOL+++PDBLINK+++$out+++C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\common\bin\PbdLink.exe $flags
+
+
+
+#Build steps
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\app\protocol.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\app\protocol.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\app" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\app\system_ctrl.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\app\system_ctrl.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\app" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\adc.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\adc.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\drivers" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\gpio.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\gpio.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\drivers" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\systick.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\systick.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\drivers" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\uart.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\uart.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\drivers" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\bluetooth.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\bluetooth.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\modules" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\door.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\door.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\modules" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\relays.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\relays.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\modules" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\temperature.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\temperature.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\modules" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\main.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\main.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\\" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.xcl : COMPILER_XCL 
+  xclcommand = -source_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\startup_ewarm.c" -xcl_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.xcl" -macro_file "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.tmp" -icc_path "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\bin\iccarm.exe"
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\startup_ewarm.c" -o "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\Obj\\" --no_cse --no_unroll --no_inline --no_code_motion --no_tbaa --no_clustering --no_scheduling --debug --endian=little --cpu=Cortex-M4 -e --fpu=VFPv4_sp --dlib_config "C$:\Program$ Files\IAR$ Systems\Embedded$ Workbench$ 9.0\arm\inc\c\DLib_Config_Normal.h" -Ol --predef_macros "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.tmp"
+  rspfile_name = E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.xcl.rsp
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\app\protocol.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\app\system_ctrl.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\adc.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\gpio.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\systick.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\drivers\uart.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\bluetooth.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\door.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\relays.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\modules\temperature.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\main.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.pbi : INDEXER E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.xcl |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\startup_ewarm.c
+  flags = "-out=E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.pbi" -f "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.xcl"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code.pbw : MAKEBROWSE E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code.pbd
+  flags = "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code.pbd" -output "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code.pbw"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part0.pbi : PDBLINK E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.pbi |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.pbi $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.pbi
+  flags = -M "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part0.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\protocol.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\adc.pbi"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part1.pbi : PDBLINK E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.pbi |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.pbi $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.pbi
+  flags = -M "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part1.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\gpio.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\systick.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\drivers\uart.pbi"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part2.pbi : PDBLINK E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.pbi |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.pbi $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.pbi
+  flags = -M "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part2.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\bluetooth.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\door.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\relays.pbi"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part3.pbi : PDBLINK E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.pbi |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.pbi $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.pbi
+  flags = -M "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part3.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\modules\temperature.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\main.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.pbi"
+
+build E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code.pbd : PDBLINK E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part0.pbi |  $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part1.pbi $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part2.pbi $
+E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part3.pbi
+  flags = -M "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code.pbd" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part0.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part1.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part2.pbi" "E$:\ASU\Fall$ 2026\Embeded\Smart$ Home\tiva-code\Debug\BrowseInfo\tiva-code_part3.pbi"
+

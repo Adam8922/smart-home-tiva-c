@@ -1,0 +1,152 @@
+import 'package:flutter/foundation.dart';
+import '../protocol/events.dart';
+import 'connection_state.dart';
+
+/// Immutable domain state representation of the home appliance controller.
+@immutable
+class ApplianceState {
+  /// Latest ambient temperature in degrees Celsius reported by the LM35 sensor.
+  final double? temperature;
+
+  /// Current physical state of the magnetic reed door contact sensor.
+  final DoorState? doorState;
+
+  /// Whether the overtemperature alarm is currently active on the board.
+  final bool isAlarmActive;
+
+  /// One-shot edge trigger flag raised when the alarm transitions from inactive (0) to active (1).
+  final bool alarmEdgeTriggered;
+
+  /// Active overtemperature threshold limit in degrees Celsius (default 30).
+  final int temperatureLimit;
+
+  /// Verified physical state of the 220V lamp relay (PA2).
+  final bool isLampOn;
+
+  /// Whether an outbound lamp actuation command is currently in flight awaiting ACK.
+  final bool isLampInFlight;
+
+  /// Verified physical state of the high-current power plug relay (PA3).
+  final bool isPlugOn;
+
+  /// Whether an outbound power plug command is currently in flight awaiting ACK.
+  final bool isPlugInFlight;
+
+  /// Whether an outbound temperature limit update command is currently in flight awaiting ACK.
+  final bool isLimitInFlight;
+
+  /// Current lifecycle status of the Bluetooth serial connection.
+  final ConnectionStatus connectionStatus;
+
+  /// Most recent user-facing error or timeout notification message.
+  final String? errorMessage;
+
+  const ApplianceState({
+    this.temperature,
+    this.doorState,
+    this.isAlarmActive = false,
+    this.alarmEdgeTriggered = false,
+    this.temperatureLimit = 30,
+    this.isLampOn = false,
+    this.isLampInFlight = false,
+    this.isPlugOn = false,
+    this.isPlugInFlight = false,
+    this.isLimitInFlight = false,
+    this.connectionStatus = ConnectionStatus.disconnected,
+    this.errorMessage,
+  });
+
+  /// Initial disconnected state.
+  const ApplianceState.initial()
+      : temperature = null,
+        doorState = null,
+        isAlarmActive = false,
+        alarmEdgeTriggered = false,
+        temperatureLimit = 30,
+        isLampOn = false,
+        isLampInFlight = false,
+        isPlugOn = false,
+        isPlugInFlight = false,
+        isLimitInFlight = false,
+        connectionStatus = ConnectionStatus.disconnected,
+        errorMessage = null;
+
+  /// Whether the app is connected and able to accept user commands.
+  bool get canControl => connectionStatus == ConnectionStatus.connected;
+
+  /// Whether any outbound command is currently awaiting confirmation.
+  bool get isAnyInFlight =>
+      isLampInFlight || isPlugInFlight || isLimitInFlight;
+
+  /// Creates a copy of this state with the given fields replaced by new values.
+  ///
+  /// Pass [clearError] as true to explicitly reset [errorMessage] to null.
+  ApplianceState copyWith({
+    double? temperature,
+    DoorState? doorState,
+    bool? isAlarmActive,
+    bool? alarmEdgeTriggered,
+    int? temperatureLimit,
+    bool? isLampOn,
+    bool? isLampInFlight,
+    bool? isPlugOn,
+    bool? isPlugInFlight,
+    bool? isLimitInFlight,
+    ConnectionStatus? connectionStatus,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return ApplianceState(
+      temperature: temperature ?? this.temperature,
+      doorState: doorState ?? this.doorState,
+      isAlarmActive: isAlarmActive ?? this.isAlarmActive,
+      alarmEdgeTriggered: alarmEdgeTriggered ?? this.alarmEdgeTriggered,
+      temperatureLimit: temperatureLimit ?? this.temperatureLimit,
+      isLampOn: isLampOn ?? this.isLampOn,
+      isLampInFlight: isLampInFlight ?? this.isLampInFlight,
+      isPlugOn: isPlugOn ?? this.isPlugOn,
+      isPlugInFlight: isPlugInFlight ?? this.isPlugInFlight,
+      isLimitInFlight: isLimitInFlight ?? this.isLimitInFlight,
+      connectionStatus: connectionStatus ?? this.connectionStatus,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ApplianceState &&
+          runtimeType == other.runtimeType &&
+          temperature == other.temperature &&
+          doorState == other.doorState &&
+          isAlarmActive == other.isAlarmActive &&
+          alarmEdgeTriggered == other.alarmEdgeTriggered &&
+          temperatureLimit == other.temperatureLimit &&
+          isLampOn == other.isLampOn &&
+          isLampInFlight == other.isLampInFlight &&
+          isPlugOn == other.isPlugOn &&
+          isPlugInFlight == other.isPlugInFlight &&
+          isLimitInFlight == other.isLimitInFlight &&
+          connectionStatus == other.connectionStatus &&
+          errorMessage == other.errorMessage;
+
+  @override
+  int get hashCode => Object.hash(
+        temperature,
+        doorState,
+        isAlarmActive,
+        alarmEdgeTriggered,
+        temperatureLimit,
+        isLampOn,
+        isLampInFlight,
+        isPlugOn,
+        isPlugInFlight,
+        isLimitInFlight,
+        connectionStatus,
+        errorMessage,
+      );
+
+  @override
+  String toString() =>
+      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, status: $connectionStatus, error: $errorMessage)';
+}

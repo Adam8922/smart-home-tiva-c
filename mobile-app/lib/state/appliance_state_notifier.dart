@@ -1,0 +1,598 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../protocol/commands.dart';
+import '../protocol/events.dart';
+import '../protocol/protocol_parser.dart';
+import '../storage/door_log_repository.dart';
+import '../transport/bluetooth_transport.dart';
+import 'appliance_state.dart';
+import 'connection_state.dart';
+
+/// Central reactive state controller coordinating Bluetooth lifecycle,
+/// inbound telemetry processing, and a serialized FIFO command queue with
+/// pessimistic in-flight state tracking and automatic timeout rollbacks.
+class ApplianceStateNotifier extends ChangeNotifier {
+  final BluetoothTransport _transport;
+  final ProtocolParser _parser;
+  final DoorLogRepository? _doorLogRepository;
+  final Duration _commandTimeout;
+  final Duration _syncTimeout;
+
+  StreamSubscription<String>? _transportSubscription;
+  Timer? _commandTimeoutTimer;
+  Timer? _syncTimeoutTimer;
+  Completer<void>? _syncCompleter;
+
+  ApplianceState _state = const ApplianceState.initial();
+
+  final List<_QueuedCommand> _commandQueue = [];
+  _QueuedCommand? _activeCommand;
+
+  final Set<Type> _receivedSnapshotFields = {};
+  final StreamController<DoorStateChanged> _doorEventController =
+      StreamController<DoorStateChanged>.broadcast();
+  final StreamController<bool> _alarmEdgeController =
+      StreamController<bool>.broadcast();
+
+  static const Set<Type> _snapshotFieldTypes = {
+    LampStateChanged,
+    PlugStateChanged,
+    DoorStateChanged,
+    TemperatureReading,
+    LimitUpdated,
+    AlarmStateChanged,
+  };
+
+  ApplianceStateNotifier({
+    required this._transport,
+    this._parser = const ProtocolParser(),
+    this._doorLogRepository,
+    this._commandTimeout = const Duration(milliseconds: 2000),
+    this._syncTimeout = const Duration(milliseconds: 2000),
+  }) {
+    _transportSubscription = _transport.incomingLines.listen(
+      _handleIncomingLine,
+      onError: (Object error) =>
+          _handleTransportFailure('Transport error: $error'),
+      onDone: _handleTransportDone,
+    );
+  }
+
+  /// Current immutable domain state.
+  ApplianceState get state => _state;
+
+  /// Broadcast stream of door contact state transitions.
+  Stream<DoorStateChanged> get doorTransitions => _doorEventController.stream;
+
+  /// Broadcast stream fired when the overtemperature alarm transitions from 0 to 1.
+  Stream<bool> get alarmEdgeStream => _alarmEdgeController.stream;
+
+  /// Number of commands currently waiting in the FIFO queue plus active command.
+  int get queueLength =>
+      _commandQueue.length + (_activeCommand != null ? 1 : 0);
+
+  /// Whether an outbound command is currently awaiting confirmation.
+  bool get isCommandActive => _activeCommand != null;
+
+  /// Connects to the Tiva C Bluetooth HC-05 module at [address].
+  ///
+  /// Transitions lifecycle: `disconnected` -> `connecting` -> `syncing` -> `connected`.
+  Future<void> connect(String address) async {
+    _updateState(
+      _state.copyWith(
+        connectionStatus: ConnectionStatus.connecting,
+        clearError: true,
+      ),
+    );
+
+    try {
+      await _transport.connect(address);
+      _updateState(
+        _state.copyWith(
+          connectionStatus: ConnectionStatus.syncing,
+          clearError: true,
+        ),
+      );
+      _syncCompleter = Completer<void>();
+      await _startSync();
+      await _syncCompleter?.future;
+    } catch (e) {
+      _updateState(
+        _state.copyWith(
+          connectionStatus: ConnectionStatus.disconnected,
+          errorMessage: 'Failed to connect: $e',
+        ),
+      );
+    } finally {
+      _syncCompleter = null;
+    }
+  }
+
+  /// Disconnects from the Bluetooth module, aborts all pending commands,
+  /// resets in-flight flags, and transitions state to `disconnected`.
+  Future<void> disconnect() async {
+    _syncTimeoutTimer?.cancel();
+    _syncTimeoutTimer = null;
+    _commandTimeoutTimer?.cancel();
+    _commandTimeoutTimer = null;
+
+    if (_syncCompleter != null && !_syncCompleter!.isCompleted) {
+      _syncCompleter!.complete();
+    }
+
+    _abortQueue('Disconnected from device.');
+
+    try {
+      await _transport.disconnect();
+    } finally {
+      _updateState(
+        _state.copyWith(
+          connectionStatus: ConnectionStatus.disconnected,
+          isLampInFlight: false,
+          isPlugInFlight: false,
+          isLimitInFlight: false,
+        ),
+      );
+    }
+  }
+
+  /// Toggles the 220V lamp relay via pessimistic execution.
+  ///
+  /// Returns a Future completing to `true` on confirmed ACK, or `false` on timeout/failure.
+  Future<bool> setLamp(bool turnOn) {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    final cmd = _LampCommand(turnOn);
+    return _enqueue(cmd);
+  }
+
+  /// Toggles the high-current power plug relay via pessimistic execution.
+  ///
+  /// Returns a Future completing to `true` on confirmed ACK, or `false` on timeout/failure.
+  Future<bool> setPlug(bool turnOn) {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    final cmd = _PlugCommand(turnOn);
+    return _enqueue(cmd);
+  }
+
+  /// Sets the overtemperature alert threshold limit in degrees Celsius.
+  ///
+  /// Validates bounds [15, 50]. Returns a Future completing to `true` on confirmed ACK,
+  /// or `false` on invalid limit or timeout/failure.
+  Future<bool> setLimit(int limit) {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    if (!ProtocolCommands.isValidLimit(limit)) {
+      _setError(
+        'Limit $limit°C is outside valid range (${ProtocolCommands.minLimit}-${ProtocolCommands.maxLimit}°C)',
+      );
+      return Future.value(false);
+    }
+    final cmd = _LimitCommand(limit);
+    return _enqueue(cmd);
+  }
+
+  /// Enqueues a manual state synchronization request (`STATUS?`).
+  Future<bool> syncStatus() {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    final cmd = _SyncCommand();
+    return _enqueue(cmd);
+  }
+
+  /// Clears the active alarm edge trigger flag.
+  void clearAlarmEdge() {
+    if (_state.alarmEdgeTriggered) {
+      _updateState(_state.copyWith(alarmEdgeTriggered: false));
+    }
+  }
+
+  /// Clears the current user-facing error message.
+  void clearErrorMessage() {
+    if (_state.errorMessage != null) {
+      _updateState(_state.copyWith(clearError: true));
+    }
+  }
+
+  // --- Internal Queue & Synchronization Logic ---
+
+  Future<bool> _enqueue(_QueuedCommand cmd) {
+    _commandQueue.add(cmd);
+    _processNextCommand();
+    return cmd.completer.future;
+  }
+
+  Future<void> _processNextCommand() async {
+    if (_activeCommand != null) return;
+    if (_commandQueue.isEmpty) return;
+
+    if (!_state.connectionStatus.isConnected) {
+      _abortQueue('Disconnected while command pending.');
+      return;
+    }
+
+    final cmd = _commandQueue.removeAt(0);
+    _activeCommand = cmd;
+    cmd.applyInFlight(this);
+
+    if (cmd is _SyncCommand) {
+      _updateState(_state.copyWith(connectionStatus: ConnectionStatus.syncing));
+      await _startSync();
+      return;
+    }
+
+    try {
+      final wire = ProtocolCommands.formatForWire(cmd.wireCommand);
+      await _transport.send(wire);
+
+      _commandTimeoutTimer?.cancel();
+      _commandTimeoutTimer = Timer(_commandTimeout, () {
+        _handleCommandTimeout(cmd);
+      });
+    } catch (e) {
+      _handleCommandFailure(cmd, 'Failed to send command: $e');
+    }
+  }
+
+  Future<void> _startSync() async {
+    _receivedSnapshotFields.clear();
+    _syncTimeoutTimer?.cancel();
+    _syncTimeoutTimer = Timer(_syncTimeout, () {
+      _completeSync(timedOut: true);
+    });
+
+    try {
+      final wire = ProtocolCommands.formatForWire(ProtocolCommands.statusQuery);
+      await _transport.send(wire);
+    } catch (e) {
+      _syncTimeoutTimer?.cancel();
+      _syncTimeoutTimer = null;
+      _updateState(
+        _state.copyWith(
+          connectionStatus: ConnectionStatus.disconnected,
+          errorMessage: 'Failed to send STATUS?: $e',
+        ),
+      );
+    }
+  }
+
+  void _completeSync({bool timedOut = false}) {
+    _syncTimeoutTimer?.cancel();
+    _syncTimeoutTimer = null;
+
+    if (_state.connectionStatus == ConnectionStatus.syncing) {
+      _updateState(
+        _state.copyWith(connectionStatus: ConnectionStatus.connected),
+      );
+    }
+
+    if (_syncCompleter != null && !_syncCompleter!.isCompleted) {
+      _syncCompleter!.complete();
+    }
+
+    if (_activeCommand is _SyncCommand) {
+      final cmd = _activeCommand!;
+      _commandTimeoutTimer?.cancel();
+      _commandTimeoutTimer = null;
+      _activeCommand = null;
+      if (!cmd.completer.isCompleted) {
+        cmd.completer.complete(true);
+      }
+      _processNextCommand();
+    }
+  }
+
+  void _handleIncomingLine(String line) {
+    final event = _parser.parseLine(line);
+    _handleEvent(event);
+  }
+
+  void _handleEvent(ApplianceEvent event) {
+    if (_state.connectionStatus == ConnectionStatus.syncing) {
+      _receivedSnapshotFields.add(event.runtimeType);
+    }
+
+    if (event is TemperatureReading) {
+      _updateState(_state.copyWith(temperature: event.temperature));
+    } else if (event is DoorStateChanged) {
+      _doorEventController.add(event);
+      _doorLogRepository?.recordTransition(event.state);
+      _updateState(_state.copyWith(doorState: event.state));
+    } else if (event is AlarmStateChanged) {
+      final wasAlarm = _state.isAlarmActive;
+      final isAlarm = event.isAlarmActive;
+      final isEdge = !wasAlarm && isAlarm;
+      if (isEdge) {
+        _alarmEdgeController.add(true);
+      }
+      _updateState(
+        _state.copyWith(
+          isAlarmActive: isAlarm,
+          alarmEdgeTriggered: isEdge
+              ? true
+              : (isAlarm ? _state.alarmEdgeTriggered : false),
+        ),
+      );
+    } else if (event is CommandAck) {
+      _handleCommandAck(event);
+    } else if (event is LampStateChanged) {
+      if (!_state.isLampInFlight) {
+        _updateState(_state.copyWith(isLampOn: event.isOn));
+      }
+    } else if (event is PlugStateChanged) {
+      if (!_state.isPlugInFlight) {
+        _updateState(_state.copyWith(isPlugOn: event.isOn));
+      }
+    } else if (event is LimitUpdated) {
+      if (!_state.isLimitInFlight) {
+        _updateState(_state.copyWith(temperatureLimit: event.limit));
+      }
+    }
+
+    // Check if snapshot hydration is complete
+    if (_state.connectionStatus == ConnectionStatus.syncing) {
+      if (_snapshotFieldTypes.every(_receivedSnapshotFields.contains)) {
+        _completeSync();
+      }
+    }
+  }
+
+  void _handleCommandAck(CommandAck ack) {
+    final active = _activeCommand;
+    if (active != null && active.matchesAck(ack)) {
+      _commandTimeoutTimer?.cancel();
+      _commandTimeoutTimer = null;
+      _activeCommand = null;
+
+      active.applySuccess(this);
+      if (!active.completer.isCompleted) {
+        active.completer.complete(true);
+      }
+
+      _processNextCommand();
+    }
+  }
+
+  void _handleCommandTimeout(_QueuedCommand cmd) {
+    if (_activeCommand == cmd) {
+      _commandTimeoutTimer?.cancel();
+      _commandTimeoutTimer = null;
+      _activeCommand = null;
+
+      cmd.applyRollback(this);
+      _setError('Command timed out: ${cmd.wireCommand}');
+      if (!cmd.completer.isCompleted) {
+        cmd.completer.complete(false);
+      }
+
+      _processNextCommand();
+    }
+  }
+
+  void _handleCommandFailure(_QueuedCommand cmd, String reason) {
+    if (_activeCommand == cmd) {
+      _commandTimeoutTimer?.cancel();
+      _commandTimeoutTimer = null;
+      _activeCommand = null;
+
+      cmd.applyRollback(this);
+      _setError(reason);
+      if (!cmd.completer.isCompleted) {
+        cmd.completer.complete(false);
+      }
+
+      _processNextCommand();
+    }
+  }
+
+  void _abortQueue(String reason) {
+    _commandTimeoutTimer?.cancel();
+    _commandTimeoutTimer = null;
+
+    if (_activeCommand != null) {
+      final active = _activeCommand!;
+      _activeCommand = null;
+      active.applyRollback(this);
+      if (!active.completer.isCompleted) {
+        active.completer.complete(false);
+      }
+    }
+
+    while (_commandQueue.isNotEmpty) {
+      final queued = _commandQueue.removeAt(0);
+      queued.applyRollback(this);
+      if (!queued.completer.isCompleted) {
+        queued.completer.complete(false);
+      }
+    }
+  }
+
+  void _handleTransportFailure(String message) {
+    if (_syncCompleter != null && !_syncCompleter!.isCompleted) {
+      _syncCompleter!.complete();
+    }
+    _abortQueue(message);
+    _updateState(
+      _state.copyWith(
+        connectionStatus: ConnectionStatus.disconnected,
+        errorMessage: message,
+        isLampInFlight: false,
+        isPlugInFlight: false,
+        isLimitInFlight: false,
+      ),
+    );
+  }
+
+  void _handleTransportDone() {
+    if (_syncCompleter != null && !_syncCompleter!.isCompleted) {
+      _syncCompleter!.complete();
+    }
+    if (_state.connectionStatus != ConnectionStatus.disconnected) {
+      _abortQueue('Transport closed');
+      _updateState(
+        _state.copyWith(
+          connectionStatus: ConnectionStatus.disconnected,
+          isLampInFlight: false,
+          isPlugInFlight: false,
+          isLimitInFlight: false,
+        ),
+      );
+    }
+  }
+
+  void _setError(String message) {
+    _updateState(_state.copyWith(errorMessage: message));
+  }
+
+  void _updateState(ApplianceState newState) {
+    if (_state != newState) {
+      _state = newState;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_syncCompleter != null && !_syncCompleter!.isCompleted) {
+      _syncCompleter!.complete();
+    }
+    _transportSubscription?.cancel();
+    _commandTimeoutTimer?.cancel();
+    _syncTimeoutTimer?.cancel();
+    _doorEventController.close();
+    _alarmEdgeController.close();
+    super.dispose();
+  }
+}
+
+// --- Outbound Command Hierarchy ---
+
+abstract class _QueuedCommand {
+  final Completer<bool> completer = Completer<bool>();
+
+  String get wireCommand;
+  bool matchesAck(CommandAck ack);
+  void applyInFlight(ApplianceStateNotifier notifier);
+  void applySuccess(ApplianceStateNotifier notifier);
+  void applyRollback(ApplianceStateNotifier notifier);
+}
+
+class _LampCommand extends _QueuedCommand {
+  final bool turnOn;
+  _LampCommand(this.turnOn);
+
+  @override
+  String get wireCommand => ProtocolCommands.setLamp(turnOn);
+
+  @override
+  bool matchesAck(CommandAck ack) =>
+      ack.isLamp && ack.targetRelayState == turnOn;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isLampInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isLampOn: turnOn, isLampInFlight: false),
+    );
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(notifier.state.copyWith(isLampInFlight: false));
+  }
+}
+
+class _PlugCommand extends _QueuedCommand {
+  final bool turnOn;
+  _PlugCommand(this.turnOn);
+
+  @override
+  String get wireCommand => ProtocolCommands.setPlug(turnOn);
+
+  @override
+  bool matchesAck(CommandAck ack) =>
+      ack.isPlug && ack.targetRelayState == turnOn;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isPlugInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isPlugOn: turnOn, isPlugInFlight: false),
+    );
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(notifier.state.copyWith(isPlugInFlight: false));
+  }
+}
+
+class _LimitCommand extends _QueuedCommand {
+  final int limit;
+  _LimitCommand(this.limit);
+
+  @override
+  String get wireCommand => ProtocolCommands.setLimit(limit);
+
+  @override
+  bool matchesAck(CommandAck ack) => ack.isLimit && ack.targetLimit == limit;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isLimitInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(temperatureLimit: limit, isLimitInFlight: false),
+    );
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(notifier.state.copyWith(isLimitInFlight: false));
+  }
+}
+
+class _SyncCommand extends _QueuedCommand {
+  @override
+  String get wireCommand => ProtocolCommands.statusQuery;
+
+  @override
+  bool matchesAck(CommandAck ack) => false;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {}
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {}
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {}
+}

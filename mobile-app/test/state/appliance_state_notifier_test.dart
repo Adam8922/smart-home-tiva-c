@@ -1,0 +1,632 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/protocol/protocol.dart';
+import 'package:mobile_app/state/state.dart';
+import 'package:mobile_app/storage/door_log_repository.dart';
+import 'package:mobile_app/transport/mock_bluetooth_transport.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  group('ApplianceStateNotifier - Initial State', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(transport: transport);
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('initial state has default disconnected values', () {
+      final state = notifier.state;
+      expect(state.connectionStatus, ConnectionStatus.disconnected);
+      expect(state.canControl, isFalse);
+      expect(state.temperature, isNull);
+      expect(state.doorState, isNull);
+      expect(state.isAlarmActive, isFalse);
+      expect(state.alarmEdgeTriggered, isFalse);
+      expect(state.temperatureLimit, 30);
+      expect(state.isLampOn, isFalse);
+      expect(state.isLampInFlight, isFalse);
+      expect(state.isPlugOn, isFalse);
+      expect(state.isPlugInFlight, isFalse);
+      expect(state.isLimitInFlight, isFalse);
+      expect(state.isAnyInFlight, isFalse);
+      expect(state.errorMessage, isNull);
+      expect(notifier.queueLength, 0);
+    });
+
+    test('rejects commands when disconnected', () async {
+      final lampResult = await notifier.setLamp(true);
+      expect(lampResult, isFalse);
+      expect(notifier.state.errorMessage, contains('not connected'));
+
+      final plugResult = await notifier.setPlug(true);
+      expect(plugResult, isFalse);
+
+      final limitResult = await notifier.setLimit(25);
+      expect(limitResult, isFalse);
+
+      final syncResult = await notifier.syncStatus();
+      expect(syncResult, isFalse);
+    });
+  });
+
+  group('ApplianceStateNotifier - Connection Lifecycle', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 50),
+        syncTimeout: const Duration(milliseconds: 50),
+      );
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('connect transitions disconnected -> connecting -> syncing -> connected upon full snapshot', () async {
+      final statusTransitions = <ConnectionStatus>[];
+      notifier.addListener(() {
+        final current = notifier.state.connectionStatus;
+        if (statusTransitions.isEmpty || statusTransitions.last != current) {
+          statusTransitions.add(current);
+        }
+      });
+
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+
+      // Transport sent STATUS?
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(transport.sentLines, contains('STATUS?'));
+      expect(notifier.state.connectionStatus, ConnectionStatus.syncing);
+
+      // Board emits snapshot lines
+      transport.emitIncomingLines([
+        'LAMP:1',
+        'PLUG:0',
+        'DOOR:OPEN',
+        'TEMP:27.4',
+        'LIMIT:35',
+        'ALARM:0',
+      ]);
+
+      await connectFuture;
+
+      expect(notifier.state.connectionStatus, ConnectionStatus.connected);
+      expect(notifier.state.canControl, isTrue);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.doorState, DoorState.open);
+      expect(notifier.state.temperature, 27.4);
+      expect(notifier.state.temperatureLimit, 35);
+      expect(notifier.state.isAlarmActive, isFalse);
+
+      expect(statusTransitions, [
+        ConnectionStatus.connecting,
+        ConnectionStatus.syncing,
+        ConnectionStatus.connected,
+      ]);
+    });
+
+    test('syncing transitions to connected when sync timeout expires even if snapshot lines are missing', () async {
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(notifier.state.connectionStatus, ConnectionStatus.syncing);
+
+      // Do not emit full snapshot lines; wait for sync timeout (50ms)
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      await connectFuture;
+
+      expect(notifier.state.connectionStatus, ConnectionStatus.connected);
+    });
+
+    test('connection failure transitions to disconnected and sets errorMessage', () async {
+      transport.shouldFailConnect = true;
+
+      await notifier.connect('00:11:22:33:44:55');
+
+      expect(notifier.state.connectionStatus, ConnectionStatus.disconnected);
+      expect(notifier.state.errorMessage, contains('Failed to connect'));
+    });
+  });
+
+  group('ApplianceStateNotifier - Pessimistic Actuator Commands & Confirmations', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() async {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 60),
+        syncTimeout: const Duration(milliseconds: 60),
+      );
+
+      // Connect and hydrate snapshot
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('setLamp(true) sets inFlight, stays false until ACK:LAMP:1 commits state', () async {
+      final future = notifier.setLamp(true);
+
+      // Immediate in-flight state verification
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(transport.sentLines, ['LAMP:1']);
+
+      // Emit ACK from board
+      transport.emitIncomingLine('ACK:LAMP:1');
+      final result = await future;
+
+      expect(result, isTrue);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isLampOn, isTrue);
+    });
+
+    test('setLamp(false) sets inFlight, stays true until ACK:LAMP:0 commits state', () async {
+      // First turn on
+      final onFuture = notifier.setLamp(true);
+      transport.emitIncomingLine('ACK:LAMP:1');
+      await onFuture;
+      expect(notifier.state.isLampOn, isTrue);
+
+      // Now turn off
+      final offFuture = notifier.setLamp(false);
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isLampOn, isTrue); // Pessimistic: stays on until ACK
+
+      transport.emitIncomingLine('ACK:LAMP:0');
+      final result = await offFuture;
+
+      expect(result, isTrue);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isLampOn, isFalse);
+    });
+
+    test('setPlug(true) sets inFlight, stays false until ACK:PLUG:1 commits state', () async {
+      final future = notifier.setPlug(true);
+
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(transport.sentLines, ['PLUG:1']);
+
+      transport.emitIncomingLine('ACK:PLUG:1');
+      final result = await future;
+
+      expect(result, isTrue);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.isPlugOn, isTrue);
+    });
+
+    test('setLimit updates limit upon ACK:LIMIT:<N>', () async {
+      final future = notifier.setLimit(42);
+
+      expect(notifier.state.isLimitInFlight, isTrue);
+      expect(notifier.state.temperatureLimit, 30);
+      expect(transport.sentLines, ['LIMIT:42']);
+
+      transport.emitIncomingLine('ACK:LIMIT:42');
+      final result = await future;
+
+      expect(result, isTrue);
+      expect(notifier.state.isLimitInFlight, isFalse);
+      expect(notifier.state.temperatureLimit, 42);
+    });
+
+    test('setLimit rejects out of range limits without sending command', () async {
+      final lowResult = await notifier.setLimit(14);
+      expect(lowResult, isFalse);
+      expect(notifier.state.errorMessage, contains('outside valid range'));
+
+      final highResult = await notifier.setLimit(51);
+      expect(highResult, isFalse);
+      expect(notifier.state.errorMessage, contains('outside valid range'));
+
+      expect(transport.sentLines, isEmpty);
+    });
+  });
+
+  group('ApplianceStateNotifier - Timeout Rollback & Errors', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() async {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 50),
+        syncTimeout: const Duration(milliseconds: 50),
+      );
+
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('timeout rolls back isPlugInFlight and surfaces errorMessage if ACK does not arrive', () async {
+      final future = notifier.setPlug(true);
+
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(notifier.state.isPlugOn, isFalse);
+
+      // Wait for commandTimeout (50ms) to elapse
+      final result = await future;
+
+      expect(result, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.errorMessage, contains('Command timed out: PLUG:1'));
+    });
+
+    test('timeout rolls back isLampInFlight and preserves verified ON state', () async {
+      // First turn lamp ON successfully
+      final onFuture = notifier.setLamp(true);
+      transport.emitIncomingLine('ACK:LAMP:1');
+      await onFuture;
+      expect(notifier.state.isLampOn, isTrue);
+
+      // Now attempt turning lamp OFF without board ACK
+      final offFuture = notifier.setLamp(false);
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isLampOn, isTrue);
+
+      final result = await offFuture;
+      expect(result, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isLampOn, isTrue); // Preserved previous state
+      expect(notifier.state.errorMessage, contains('Command timed out: LAMP:0'));
+    });
+
+    test('clearErrorMessage resets errorMessage to null', () {
+      notifier.setLimit(10); // Causes validation error
+      expect(notifier.state.errorMessage, isNotNull);
+
+      notifier.clearErrorMessage();
+      expect(notifier.state.errorMessage, isNull);
+    });
+  });
+
+  group('ApplianceStateNotifier - Outbound Queue Serialization', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() async {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 100),
+        syncTimeout: const Duration(milliseconds: 100),
+      );
+
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('queues multiple commands and executes them strictly in FIFO order upon ACKs', () async {
+      final lampFuture = notifier.setLamp(true);
+      final plugFuture = notifier.setPlug(true);
+      final limitFuture = notifier.setLimit(38);
+
+      expect(notifier.queueLength, 3);
+      expect(notifier.isCommandActive, isTrue);
+
+      // Only LAMP:1 has been sent so far
+      expect(transport.sentLines, ['LAMP:1']);
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.isLimitInFlight, isFalse);
+
+      // Board ACKs lamp command
+      transport.emitIncomingLine('ACK:LAMP:1');
+      await lampFuture;
+
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isLampInFlight, isFalse);
+
+      // Second command (PLUG:1) is now in flight
+      expect(transport.sentLines, ['LAMP:1', 'PLUG:1']);
+      expect(notifier.state.isPlugInFlight, isTrue);
+
+      // Board ACKs plug command
+      transport.emitIncomingLine('ACK:PLUG:1');
+      await plugFuture;
+
+      expect(notifier.state.isPlugOn, isTrue);
+      expect(notifier.state.isPlugInFlight, isFalse);
+
+      // Third command (LIMIT:38) is now in flight
+      expect(transport.sentLines, ['LAMP:1', 'PLUG:1', 'LIMIT:38']);
+      expect(notifier.state.isLimitInFlight, isTrue);
+
+      // Board ACKs limit command
+      transport.emitIncomingLine('ACK:LIMIT:38');
+      await limitFuture;
+
+      expect(notifier.state.temperatureLimit, 38);
+      expect(notifier.state.isLimitInFlight, isFalse);
+      expect(notifier.queueLength, 0);
+    });
+
+    test('failed/timed out command in queue still advances queue to next command', () async {
+      final timedOutLamp = notifier.setLamp(true);
+      final plugFuture = notifier.setPlug(true);
+
+      expect(transport.sentLines, ['LAMP:1']);
+
+      // Let LAMP:1 time out
+      final lampSuccess = await timedOutLamp;
+      expect(lampSuccess, isFalse);
+      expect(notifier.state.isLampOn, isFalse);
+
+      // Plug command should now be dispatched
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(transport.sentLines, ['LAMP:1', 'PLUG:1']);
+      expect(notifier.state.isPlugInFlight, isTrue);
+
+      transport.emitIncomingLine('ACK:PLUG:1');
+      final plugSuccess = await plugFuture;
+      expect(plugSuccess, isTrue);
+      expect(notifier.state.isPlugOn, isTrue);
+    });
+  });
+
+  group('ApplianceStateNotifier - Disconnect & Abort Handling', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() async {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 100),
+        syncTimeout: const Duration(milliseconds: 100),
+      );
+
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('disconnect aborts in-flight and queued commands immediately', () async {
+      final f1 = notifier.setLamp(true);
+      final f2 = notifier.setPlug(true);
+      final f3 = notifier.setLimit(45);
+
+      expect(notifier.state.isLampInFlight, isTrue);
+
+      await notifier.disconnect();
+
+      final results = await Future.wait([f1, f2, f3]);
+      expect(results, [false, false, false]);
+
+      expect(notifier.state.connectionStatus, ConnectionStatus.disconnected);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.isLimitInFlight, isFalse);
+      expect(notifier.queueLength, 0);
+    });
+
+    test('transport stream closure marks disconnected and resets flags', () async {
+      notifier.setLamp(true);
+      expect(notifier.state.isLampInFlight, isTrue);
+
+      await transport.disconnect();
+      await transport.dispose();
+
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(notifier.state.connectionStatus, ConnectionStatus.disconnected);
+      expect(notifier.state.isLampInFlight, isFalse);
+    });
+  });
+
+  group('ApplianceStateNotifier - Telemetry & Event Handling', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    setUp(() async {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(transport: transport);
+
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('TEMP telemetry updates state temperature', () {
+      transport.emitIncomingLine('TEMP:28.4');
+      expect(notifier.state.temperature, 28.4);
+
+      transport.emitIncomingLine('TEMP:31.25');
+      expect(notifier.state.temperature, 31.25);
+    });
+
+    test('DOOR telemetry updates state and emits on doorTransitions stream', () async {
+      final receivedDoorEvents = <DoorStateChanged>[];
+      final sub = notifier.doorTransitions.listen(receivedDoorEvents.add);
+
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(notifier.state.doorState, DoorState.open);
+      expect(receivedDoorEvents.length, 1);
+      expect(receivedDoorEvents.first.isOpen, isTrue);
+
+      transport.emitIncomingLine('DOOR:CLOSED');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(notifier.state.doorState, DoorState.closed);
+      expect(receivedDoorEvents.length, 2);
+      expect(receivedDoorEvents.last.isClosed, isTrue);
+
+      await sub.cancel();
+    });
+
+    test('DOOR telemetry records transitions in DoorLogRepository when injected', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = DoorLogRepository(preferences: prefs);
+      await repo.init();
+
+      final wiredNotifier = ApplianceStateNotifier(
+        transport: transport,
+        doorLogRepository: repo,
+      );
+
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(repo.getEvents().length, 1);
+      expect(repo.getEvents().first.state, DoorState.open);
+
+      transport.emitIncomingLine('DOOR:CLOSED');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(repo.getEvents().length, 2);
+      expect(repo.getEvents().first.state, DoorState.closed);
+
+      wiredNotifier.dispose();
+      repo.dispose();
+    });
+
+    test('ALARM:1 edge triggers alarmEdgeTriggered and emits on alarmEdgeStream', () async {
+      final alarmEdgeFired = <bool>[];
+      final sub = notifier.alarmEdgeStream.listen(alarmEdgeFired.add);
+
+      // Inactive -> Active: edge triggers
+      transport.emitIncomingLine('ALARM:1');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(notifier.state.isAlarmActive, isTrue);
+      expect(notifier.state.alarmEdgeTriggered, isTrue);
+      expect(alarmEdgeFired, [true]);
+
+      // Repeated ALARM:1 does not re-trigger edge
+      transport.emitIncomingLine('ALARM:1');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(alarmEdgeFired.length, 1);
+
+      // Clear edge
+      notifier.clearAlarmEdge();
+      expect(notifier.state.alarmEdgeTriggered, isFalse);
+      expect(notifier.state.isAlarmActive, isTrue);
+
+      // Active -> Inactive resets alarm
+      transport.emitIncomingLine('ALARM:0');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+
+      expect(notifier.state.isAlarmActive, isFalse);
+      expect(notifier.state.alarmEdgeTriggered, isFalse);
+
+      await sub.cancel();
+    });
+
+    test('manual syncStatus() queries STATUS? and updates state', () async {
+      transport.clearSentLines();
+      final syncFuture = notifier.syncStatus();
+
+      expect(transport.sentLines, ['STATUS?']);
+      expect(notifier.state.connectionStatus, ConnectionStatus.syncing);
+
+      transport.emitIncomingLines([
+        'LAMP:1',
+        'PLUG:1',
+        'DOOR:OPEN',
+        'TEMP:29.8',
+        'LIMIT:40',
+        'ALARM:1',
+      ]);
+
+      final result = await syncFuture;
+      expect(result, isTrue);
+      expect(notifier.state.connectionStatus, ConnectionStatus.connected);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isTrue);
+      expect(notifier.state.doorState, DoorState.open);
+      expect(notifier.state.temperature, 29.8);
+      expect(notifier.state.temperatureLimit, 40);
+      expect(notifier.state.isAlarmActive, isTrue);
+    });
+  });
+}

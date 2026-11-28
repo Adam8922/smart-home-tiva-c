@@ -1,0 +1,43 @@
+# Miscellaneous
+mobile-app/class/
+mobile-app/log/
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+mobile-app/migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Flutter/Dart/Pub related
+mobile-app/doc/api/
+mobile-app/ios/Flutter/.last_build_id
+mobile-app/.dart_tool/
+mobile-app/.flutter-plugins-dependencies
+mobile-app/.pub-cache/
+mobile-app/.pub/
+mobile-app/build/
+mobile-app/coverage/
+
+# Symbolication related
+mobile-app/app.*.symbols
+
+# Obfuscation related
+mobile-app/app.*.map.json
+
+# Android Studio will place build artifacts here
+mobile-app/android/app/debug/
+mobile-app/android/app/profile/
+mobile-app/android/app/release/
+
+# Widget Preview related
+mobile-app/.widget_preview/

@@ -1,0 +1,45 @@
+/// Protocol constants and command formatting helpers for outbound communication
+/// from the mobile app to the Tiva C microcontroller.
+abstract final class ProtocolCommands {
+  // Outbound ASCII commands
+  static const String lampOn = 'LAMP:1';
+  static const String lampOff = 'LAMP:0';
+  static const String plugOn = 'PLUG:1';
+  static const String plugOff = 'PLUG:0';
+  static const String statusQuery = 'STATUS?';
+
+  // Temperature threshold limits (°C)
+  static const int minLimit = 15;
+  static const int maxLimit = 50;
+  static const int defaultLimit = 30;
+
+  /// Builds a command string to actuate the 220V lamp relay.
+  static String setLamp(bool on) => on ? lampOn : lampOff;
+
+  /// Builds a command string to actuate the power plug relay.
+  static String setPlug(bool on) => on ? plugOn : plugOff;
+
+  /// Builds a command string to set the temperature alert limit in degrees Celsius.
+  static String setLimit(int limit) => 'LIMIT:$limit';
+
+  /// Validates whether the specified temperature [limit] is within acceptable bounds [15, 50].
+  static bool isValidLimit(int limit) => limit >= minLimit && limit <= maxLimit;
+
+  /// Formats an outbound command for wire transmission by ensuring a trailing newline (`\n`).
+  static String formatForWire(String command) {
+    return command.endsWith('\n') ? command : '$command\n';
+  }
+
+  /// Checks if a command string is one of the recognized control commands.
+  static bool isRecognizedCommand(String command) {
+    if (command == lampOn ||
+        command == lampOff ||
+        command == plugOn ||
+        command == plugOff ||
+        command == statusQuery) {
+      return true;
+    }
+    final match = RegExp(r'^LIMIT:([0-9]+)$').firstMatch(command);
+    return match != null;
+  }
+}
