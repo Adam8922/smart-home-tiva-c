@@ -12,11 +12,12 @@ static bool s_last_raw_open = false;
 static uint32_t s_debounce_start_ms = 0u;
 static bool s_state_changed = false;
 
-static bool Door_ReadRawOpen(void)
 /*
     (PA4) is high(1) when the door is open
-          is low(0) when the door is closed
+          & low(0) when the door is closed
 */
+static bool Door_ReadRawOpen(void)
+
 {
     uint32_t pin_val = GPIO_PORTA_DATA_R & DOOR_PIN;
     return (pin_val != 0u);
@@ -72,6 +73,11 @@ bool Door_HasChanged(void)
     return s_state_changed;
 }
 
+/**
+ * Consume the state changed flag and optionally return the current door state.
+ * @param is_open_out: Pointer to a bool variable to store the current door state, or NULL if not needed.
+ * @return: true if the door state has changed since the last call, false otherwise.
+ */
 bool Door_ConsumeChanged(bool *is_open_out) // return true if there was a change
 {
     if (!s_state_changed)
