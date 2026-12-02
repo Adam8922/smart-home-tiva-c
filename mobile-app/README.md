@@ -1,17 +1,46 @@
-# mobile_app
+# Smart Home Controller
 
-A new Flutter project.
+A Flutter app for monitoring and controlling the Tiva C smart-home controller over Bluetooth Classic. It provides live sensor readings, appliance controls, and a persistent door-activity history.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- **Controls & Sensors dashboard:** View live temperature and door-contact state, with a prominent over-temperature warning and haptic alert.
+- **Appliance controls:** Switch the 220 V lamp and power plug relays on or off. Changes are reflected after the controller acknowledges the command.
+- **Temperature alert limit:** Set the threshold from **15 °C to 50 °C**.
+- **Door event history:** Review the 20 most recent open/closed transitions, shown newest first. History is saved locally and can be cleared from the app.
+- **Bluetooth connection settings:** Choose a paired device, connect or disconnect, view connection status, and request a controller state sync.
+- **Simulator:** Run the app without hardware and inject sample readings, door events, alarm states, and relay acknowledgements.
+- **Appearance:** Follows the device's system light or dark theme.
 
-A few resources to get you started if this is your first Flutter project:
+## Bluetooth package
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+The app uses [`flutter_classic_bluetooth`](https://pub.dev/packages/flutter_classic_bluetooth) (`^1.7.6`) for Android Bluetooth Classic connections. The production transport communicates with an **HC-05** module using an **RFCOMM Serial Port Profile (SPP)** connection. Incoming serial data is processed as newline-delimited messages; outgoing commands are sent as newline-terminated text.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+This is Bluetooth Classic serial communication, not Bluetooth Low Energy (BLE). Pair the HC-05 with the Android device in Android's Bluetooth settings before connecting in the app.
+
+## Run the app
+
+You will need Flutter installed with a Dart SDK satisfying the constraint in [`pubspec.yaml`](pubspec.yaml), and an Android device or emulator.
+
+From this directory:
+
+```sh
+flutter pub get
+flutter run
+```
+
+The app starts in **simulator mode** by default. To use the physical controller, open the **Bluetooth** tab, turn off **Simulator Mode**, select the paired HC-05, and tap **Connect**. Use **Sync State (STATUS?)** to request a fresh controller snapshot.
+
+To run the tests:
+
+```sh
+flutter test
+```
+
+## App navigation
+
+The bottom navigation bar contains three sections:
+
+1. **Controls** — sensor readings, temperature limit, alarm, and relay switches.
+2. **Door Logs** — recent door transitions and the clear-history action.
+3. **Bluetooth** — paired-device selection, connection controls, state sync, and simulator tools.
