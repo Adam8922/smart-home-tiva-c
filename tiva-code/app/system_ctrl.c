@@ -14,7 +14,7 @@ void SystemCtrl_Init(void) {
     Door_Init();
     ADC0_Init();
     Temp_Init(TEMP_DEFAULT_LIMIT_C);
-    Bluetooth_Init();
+    Bluetooth_Init(SYSTEM_CLOCK_HZ);
     Protocol_Init();
 }
 
