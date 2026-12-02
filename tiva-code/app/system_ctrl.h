@@ -1,6 +1,10 @@
 #ifndef SYSTEM_CTRL_H
 #define SYSTEM_CTRL_H
 
-// Function declarations
+#define SYSTEM_CLOCK_HZ 16000000u
+
+void SystemCtrl_Init(void); /* initialize all drivers and modules */
+void SystemCtrl_Step(void); /* one pass of the main loop */
+void SystemCtrl_Run(void);  /* init + loop forever (never returns) */
 
 #endif

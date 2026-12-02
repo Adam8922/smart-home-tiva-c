@@ -40,12 +40,12 @@ void Relays_SetPlug(bool on) //turns on the plugaya
     GPIO_PortA_WritePin(PLUG_RELAY_PIN, Relay_LevelForState(on));
 }
 
-bool Relays_IsLampOn(void) //main.c calls these to return the status
+bool Relays_GetLamp(void) //main.c calls these to return the status
 {
     return s_lamp_on;
 }
 
-bool Relays_IsPlugOn(void)
+bool Relays_GetPlug(void)
 {
     return s_plug_on;
 }

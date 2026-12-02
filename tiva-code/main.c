@@ -1,5 +1,7 @@
+#include "system_ctrl.h"
 
-int main()
+int main(void)
 {
-  return 0; // دحنا يعتبر خلصنا يا راجل
+    SystemCtrl_Run();   /* init all modules, then loop forever */
+    return 0;           /* never reached */
 }

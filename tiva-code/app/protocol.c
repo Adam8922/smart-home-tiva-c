@@ -1,0 +1,76 @@
+#include "protocol.h"
+#include "bluetooth.h"
+#include "door.h"
+#include "relays.h"
+#include "temperature.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+
+// Convert temperature to tenths of a degree (rounded) and send it
+static void Protocol_SendTemp(float t) {
+    Bluetooth_SendKeyFixed1("TEMP", (int32_t)(t * 10.0f + 0.5f));   /* tenths, rounded */
+}
+
+// Send current state of all devices and sensors
+static void Protocol_SendStatus(void) {
+    Bluetooth_SendKeyValue("ACK", Relays_GetLamp() ? "LAMP:1" : "LAMP:0");
+    Bluetooth_SendKeyValue("ACK", Relays_GetPlug() ? "PLUG:1" : "PLUG:0");
+    Bluetooth_SendKeyValue("DOOR", Door_IsOpen() ? "OPEN" : "CLOSED");
+    Protocol_SendTemp(Temp_GetCelsius());
+    Bluetooth_SendKeyValue("ALARM", Temp_IsAlarm() ? "1" : "0");
+}
+
+// Parse a signed integer string (up to 6 digits) into *out, returns false if invalid
+static bool Protocol_ParseInt(const char *s, int32_t *out) {
+    bool neg = (*s == '-');
+    int32_t val = 0;
+
+    if (*s == '-' || *s == '+') s++;
+    if (*s == '\0') return false;              /* empty or sign only */
+
+    for (; *s != '\0'; s++) {
+        if (*s < '0' || *s > '9') return false; /* not a digit */
+        if (val > 9999) return false;           /* too big, stops overflow */
+        val = (val * 10) + (*s - '0');
+    }
+
+    *out = neg ? -val : val;
+    return true;
+}
+
+// Match an incoming command string and run the corresponding action
+static void Protocol_HandleLine(const char *cmd) {
+    int32_t limit;
+
+    if ((strcmp(cmd, "LAMP:1") == 0) || (strcmp(cmd, "LAMP:0") == 0)) {
+        Relays_SetLamp(cmd[5] == '1'); // index 5 is '1' or '0'
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if ((strcmp(cmd, "PLUG:1") == 0) || (strcmp(cmd, "PLUG:0") == 0)) {
+        Relays_SetPlug(cmd[5] == '1'); // index 5 is '1' or '0'
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if (strncmp(cmd, "LIMIT:", 6) == 0 && Protocol_ParseInt(&cmd[6], &limit)) { // parse value after "LIMIT:"
+        Temp_SetLimit(limit); /* may raise an alarm change, sent in Protocol_Process */
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if (strcmp(cmd, "STATUS?") == 0) {
+        Protocol_SendStatus(); // send all current states back
+    } else {
+        /* Unknown or malformed command: ignored, no reply */
+    }
+}
+
+// Main protocol update: handle incoming BT commands and send any sensor/state updates
+void Protocol_Process(void) {
+    char line[BT_LINE_MAX];
+    float temp_c;
+    bool flag;
+
+    Bluetooth_Update(); // process incoming UART bytes
+    if (Bluetooth_ConsumeLine(line, sizeof(line))) {
+        Protocol_HandleLine(line);
+    }
+    // Send updates whenever temperature, door, or alarm state changes
+    if (Temp_ConsumeSampleReady(&temp_c)) Protocol_SendTemp(temp_c);
+    if (Door_ConsumeChanged(&flag)) Bluetooth_SendKeyValue("DOOR", flag ? "OPEN" : "CLOSED");
+    if (Temp_ConsumeAlarmChanged(&flag)) Bluetooth_SendKeyValue("ALARM", flag ? "1" : "0");
+}

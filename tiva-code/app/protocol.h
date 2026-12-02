@@ -1,6 +1,6 @@
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 
-// Function declarations
+void Protocol_Process(void);
 
 #endif
