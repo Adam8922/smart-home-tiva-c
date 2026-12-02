@@ -1,10 +1,10 @@
 #include "door.h"
+#include "pin_map.h"
 #include "systick.h"
 #include "tm4c123gh6pm.h"
 #include <stdbool.h>
 #include <stdint.h>
 
-#define DOOR_PIN (1u << 4) /* PA4 */
 #define DEBOUNCE_MS 20u
 
 static bool s_stable_open = false;
@@ -13,28 +13,27 @@ static uint32_t s_debounce_start_ms = 0u;
 static bool s_state_changed = false;
 
 /*
-    (PA4) is high(1) when the door is open
-          & low(0) when the door is closed
+    Door switch pin is high(1) when the door is open
+    & low(0) when the door is closed
 */
 static bool Door_ReadRawOpen(void)
-
 {
-    uint32_t pin_val = GPIO_PORTA_DATA_R & DOOR_PIN;
+    uint32_t pin_val = DOOR_GPIO_DATA_R & DOOR_SWITCH_PIN;
     return (pin_val != 0u);
 }
 
 void Door_Init(void)
 {
-    SYSCTL_RCGCGPIO_R |= SYSCTL_RCGCGPIO_R0; // #define SYSCTL_RCGCGPIO_R0      0x00000001  // GPIO Port A Run Mode Clock
-    while ((SYSCTL_PRGPIO_R & SYSCTL_PRGPIO_R0) == 0)
+    SYSCTL_RCGCGPIO_R |= DOOR_GPIO_RCGC;
+    while ((SYSCTL_PRGPIO_R & DOOR_GPIO_PR) == 0)
     {
     }
-    /* Configure PA4 as digital input with internal pull-up */
-    GPIO_PORTA_DIR_R &= ~DOOR_PIN;   // Set PA4 as input
-    GPIO_PORTA_AFSEL_R &= ~DOOR_PIN; // Disable alternate function
-    GPIO_PORTA_PUR_R |= DOOR_PIN;    // Enable pull-up
-    GPIO_PORTA_PDR_R &= ~DOOR_PIN;   // Disable pull-down
-    GPIO_PORTA_DEN_R |= DOOR_PIN;    //  Enable digital function
+    /* Configure door switch pin as digital input with internal pull-up */
+    DOOR_GPIO_DIR_R &= ~DOOR_SWITCH_PIN;   // Set as input
+    DOOR_GPIO_AFSEL_R &= ~DOOR_SWITCH_PIN; // Disable alternate function
+    DOOR_GPIO_PUR_R |= DOOR_SWITCH_PIN;    // Enable pull-up
+    DOOR_GPIO_PDR_R &= ~DOOR_SWITCH_PIN;   // Disable pull-down
+    DOOR_GPIO_DEN_R |= DOOR_SWITCH_PIN;    // Enable digital function
 
     s_stable_open = Door_ReadRawOpen();
     s_last_raw_open = s_stable_open;

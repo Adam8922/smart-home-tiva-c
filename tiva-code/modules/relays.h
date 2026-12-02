@@ -1,6 +1,9 @@
 #ifndef RELAYS_H
 #define RELAYS_H
 
-// Function declarations
+#include <stdbool.h>
+
+void Relays_SetLamp(bool on);   bool Relays_GetLamp(void);   /* PA2 */
+void Relays_SetPlug(bool on);   bool Relays_GetPlug(void);   /* PA3 */
 
 #endif
