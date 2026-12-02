@@ -4,7 +4,6 @@
 
 #define SS3_BIT           (1U << 3)
 
-
 void ADC0_Init(void)
 {
     /* 1. Enable clocks for GPIO port and ADC0 */
@@ -44,7 +43,6 @@ void ADC0_Init(void)
     /* 8. Enable Sample Sequencer 3 */
     ADC0_ACTSS_R |= SS3_BIT;
 }
-
 
 uint32_t ADC0_Read(void)
 {
