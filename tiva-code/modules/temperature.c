@@ -2,7 +2,7 @@
 #include "systick.h"
 #include <stdint.h>
 
-extern uint16_t ADC0_ReadAIN0(void);
+extern uint32_t ADC0_Read(void);
 
 #define TEMP_SAMPLE_PERIOD_MS 1000u
 #define ADC_MAX_COUNTS 4095.0f /* 12-bit ADC on TM4C123 */
@@ -40,12 +40,12 @@ static void Temp_EvaluateAlarm(void)
 
 void Temp_Init(int32_t initial_limit_c)
 {
-    uint16_t raw;
+    uint32_t raw;
 
     s_limit_c = initial_limit_c;
     s_last_sample_ms = SysTick_Millis();
 
-    raw = ADC0_ReadAIN0();
+    raw = ADC0_Read();
     s_temp_c = Temp_ConvertCountsToC(raw);
     s_alarm = (s_temp_c > (float)s_limit_c);
     s_sample_ready = true;
@@ -57,7 +57,7 @@ void Temp_Init(int32_t initial_limit_c)
  */
 void Temp_Update(void)
 {
-    uint16_t raw;
+    uint32_t raw;
 
     if (!SysTick_Elapsed(s_last_sample_ms, TEMP_SAMPLE_PERIOD_MS))
     {
@@ -65,7 +65,7 @@ void Temp_Update(void)
     }
 
     s_last_sample_ms += TEMP_SAMPLE_PERIOD_MS;
-    raw = ADC0_ReadAIN0();
+    raw = ADC0_Read();
     s_temp_c = Temp_ConvertCountsToC(raw);
     s_sample_ready = true;
 
