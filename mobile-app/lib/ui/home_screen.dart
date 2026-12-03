@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../state/appliance_state.dart';
+import '../state/appliance_state_notifier.dart';
 import '../state/connection_state.dart';
+import '../voice/speech_to_text_service.dart';
+import '../voice/voice_command_controller.dart';
 import 'app_scope.dart';
 import 'app_theme.dart';
 import 'bluetooth_settings_screen.dart';
@@ -14,18 +17,23 @@ import 'door_logs_screen.dart';
 /// 3. Bluetooth Connection Settings
 class HomeScreen extends StatefulWidget {
   final int initialIndex;
+  final SpeechToTextService? speechService;
 
   const HomeScreen({
     super.key,
     this.initialIndex = 0,
+    this.speechService,
   });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late int _currentIndex;
+  VoiceCommandController? _voiceController;
+  SpeechToTextService? _resolvedSpeechService;
+  ApplianceStateNotifier? _resolvedNotifier;
 
   static const List<Widget> _screens = [
     ControlsSensorsScreen(),
@@ -43,6 +51,49 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final appScope = AppScope.maybeOf(context);
+    final speechService = widget.speechService ?? appScope?.speechService;
+    final notifier = appScope?.notifier;
+
+    if (speechService != null && notifier != null) {
+      if (_voiceController == null ||
+          !identical(speechService, _resolvedSpeechService) ||
+          !identical(notifier, _resolvedNotifier)) {
+        _voiceController?.dispose();
+        _voiceController = VoiceCommandController(
+          speechService: speechService,
+          applianceNotifier: notifier,
+        );
+        _resolvedSpeechService = speechService;
+        _resolvedNotifier = notifier;
+      }
+    } else if (_voiceController != null) {
+      _voiceController?.dispose();
+      _voiceController = null;
+      _resolvedSpeechService = null;
+      _resolvedNotifier = null;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _voiceController?.cancelActiveOperations();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _voiceController?.dispose();
+    super.dispose();
   }
 
   void _onTabSelected(int index) {
@@ -99,30 +150,180 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _currentIndex,
         children: _screens,
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        key: const Key('bottom_navigation_bar'),
-        currentIndex: _currentIndex,
-        onTap: _onTabSelected,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.tune_outlined),
-            activeIcon: Icon(Icons.tune),
-            label: 'Controls',
-            tooltip: 'Controls & Telemetry',
+      bottomNavigationBar: _buildBottomBar(context),
+    );
+  }
+
+  Widget _buildBottomBar(BuildContext context) {
+    final controller = _voiceController;
+    if (controller == null) {
+      return _buildBottomBarWithState(context, const VoiceIdle(), enabled: false);
+    }
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => _buildBottomBarWithState(
+        context,
+        controller.state,
+        enabled: true,
+      ),
+    );
+  }
+
+  Widget _buildBottomBarWithState(
+    BuildContext context,
+    VoiceCommandState voiceState, {
+    required bool enabled,
+  }) {
+    final banner = _buildVoiceStatusBanner(context, voiceState);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?banner,
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Center(
+            child: _buildVoiceCommandButton(
+              context,
+              voiceState,
+              enabled: enabled,
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.history_outlined),
-            activeIcon: Icon(Icons.history),
-            label: 'Door Logs',
-            tooltip: 'Door Event Logs',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bluetooth_outlined),
-            activeIcon: Icon(Icons.bluetooth),
-            label: 'Bluetooth',
-            tooltip: 'Bluetooth Connection',
+        ),
+        BottomNavigationBar(
+          key: const Key('bottom_navigation_bar'),
+          currentIndex: _currentIndex,
+          onTap: _onTabSelected,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.tune_outlined),
+              activeIcon: Icon(Icons.tune),
+              label: 'Controls',
+              tooltip: 'Controls & Telemetry',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.history_outlined),
+              activeIcon: Icon(Icons.history),
+              label: 'Door Logs',
+              tooltip: 'Door Event Logs',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bluetooth_outlined),
+              activeIcon: Icon(Icons.bluetooth),
+              label: 'Bluetooth',
+              tooltip: 'Bluetooth Connection',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget? _buildVoiceStatusBanner(
+    BuildContext context,
+    VoiceCommandState state,
+  ) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final String text;
+    final IconData icon;
+    final Color backgroundColor;
+    final Color foregroundColor;
+
+    switch (state) {
+      case VoiceIdle():
+        return null;
+      case VoiceListening():
+        text = 'Listening...';
+        icon = Icons.graphic_eq;
+        backgroundColor = colorScheme.primaryContainer;
+        foregroundColor = colorScheme.onPrimaryContainer;
+      case VoicePendingExecution(:final displayLabel):
+        text = displayLabel;
+        icon = Icons.schedule;
+        backgroundColor = colorScheme.secondaryContainer;
+        foregroundColor = colorScheme.onSecondaryContainer;
+      case VoiceError(:final message):
+        text = message;
+        icon = Icons.error_outline;
+        backgroundColor = colorScheme.errorContainer;
+        foregroundColor = colorScheme.onErrorContainer;
+    }
+
+    return Container(
+      key: const Key('voice_status_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      color: backgroundColor,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18, color: foregroundColor),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: foregroundColor,
+                fontWeight: FontWeight.w600,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildVoiceCommandButton(
+    BuildContext context,
+    VoiceCommandState state, {
+    required bool enabled,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final IconData icon;
+    final String tooltip;
+    final Color backgroundColor;
+    final Color foregroundColor;
+
+    switch (state) {
+      case VoiceIdle() || VoiceError():
+        icon = Icons.mic;
+        tooltip = 'Voice Command';
+        backgroundColor = enabled
+            ? colorScheme.primary
+            : colorScheme.surfaceContainerHighest;
+        foregroundColor = enabled
+            ? colorScheme.onPrimary
+            : colorScheme.onSurfaceVariant;
+      case VoiceListening():
+        icon = Icons.mic;
+        tooltip = 'Stop Listening';
+        backgroundColor = colorScheme.error;
+        foregroundColor = colorScheme.onError;
+      case VoicePendingExecution():
+        icon = Icons.close;
+        tooltip = 'Cancel';
+        backgroundColor = colorScheme.error;
+        foregroundColor = colorScheme.onError;
+    }
+
+    return SizedBox(
+      key: const Key('voice_command_button'),
+      width: 48,
+      height: 48,
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: backgroundColor,
+          shape: const CircleBorder(),
+          elevation: 4,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: enabled ? () => _voiceController?.onMicButtonPressed() : null,
+            child: Center(
+              child: Icon(icon, color: foregroundColor, size: 24),
+            ),
+          ),
+        ),
       ),
     );
   }
