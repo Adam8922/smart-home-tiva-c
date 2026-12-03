@@ -3,6 +3,7 @@ import 'state/state.dart';
 import 'storage/storage.dart';
 import 'transport/transport.dart';
 import 'ui/ui.dart';
+import 'voice/speech_to_text_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,7 @@ class HomeAppliancesApp extends StatefulWidget {
   final BluetoothTransport? initialTransport;
   final ApplianceStateNotifier? initialNotifier;
   final DoorLogRepository? initialDoorLogRepository;
+  final SpeechToTextService? initialSpeechService;
   final bool initialUseMock;
 
   const HomeAppliancesApp({
@@ -22,6 +24,7 @@ class HomeAppliancesApp extends StatefulWidget {
     this.initialTransport,
     this.initialNotifier,
     this.initialDoorLogRepository,
+    this.initialSpeechService,
     this.initialUseMock = true,
   });
 
@@ -34,6 +37,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   late BluetoothTransport _transport;
   late ApplianceStateNotifier _notifier;
   late DoorLogRepository _doorLogRepository;
+  late SpeechToTextService _speechService;
   bool _ownsNotifier = false;
   bool _ownsDoorLogRepository = false;
 
@@ -41,6 +45,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   void initState() {
     super.initState();
     _useMock = widget.initialUseMock;
+    _speechService = widget.initialSpeechService ?? OsSpeechToTextService();
     _transport = widget.initialTransport ??
         (_useMock
             ? MockBluetoothTransport(autoAck: true)
@@ -109,6 +114,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       notifier: _notifier,
       transport: _transport,
       doorLogRepository: _doorLogRepository,
+      speechService: _speechService,
       isMockTransport: _useMock || _transport is MockBluetoothTransport,
       onToggleMockTransport: _handleToggleMock,
       child: MaterialApp(

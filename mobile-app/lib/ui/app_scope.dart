@@ -3,15 +3,17 @@ import '../state/appliance_state_notifier.dart';
 import '../storage/door_log_repository.dart';
 import '../transport/bluetooth_transport.dart';
 import '../transport/mock_bluetooth_transport.dart';
+import '../voice/speech_to_text_service.dart';
 
 /// Top-level inherited dependency container providing reactive access to the
 /// [ApplianceStateNotifier], active [BluetoothTransport], [DoorLogRepository],
-/// and developer simulator hooks.
+/// [SpeechToTextService], and developer simulator hooks.
 class AppScope extends InheritedNotifier<ApplianceStateNotifier> {
   @override
   ApplianceStateNotifier get notifier => super.notifier!;
   final BluetoothTransport transport;
   final DoorLogRepository? doorLogRepository;
+  final SpeechToTextService? speechService;
   final bool isMockTransport;
   final ValueChanged<bool>? onToggleMockTransport;
 
@@ -20,6 +22,7 @@ class AppScope extends InheritedNotifier<ApplianceStateNotifier> {
     required ApplianceStateNotifier notifier,
     required this.transport,
     this.doorLogRepository,
+    this.speechService,
     required this.isMockTransport,
     this.onToggleMockTransport,
     required super.child,
