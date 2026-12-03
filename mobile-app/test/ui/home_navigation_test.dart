@@ -75,7 +75,7 @@ void main() {
       expect(find.byKey(const Key('bluetooth_settings_screen')), findsNothing);
 
       // Verify AppBar title for tab 0
-      expect(find.text('Controls & Sensors'), findsOneWidget);
+      expect(find.text('Smart home'), findsOneWidget);
 
       // Verify bottom navigation bar has 3 items
       final navBar = tester.widget<BottomNavigationBar>(
@@ -132,7 +132,7 @@ void main() {
       await tester.tap(find.text('Controls'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('controls_sensors_screen')), findsOneWidget);
-      expect(find.text('Controls & Sensors'), findsOneWidget);
+      expect(find.text('Smart home'), findsOneWidget);
     });
 
     testWidgets('AppBar connection badge updates when connection state changes',

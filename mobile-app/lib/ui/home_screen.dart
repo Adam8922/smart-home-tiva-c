@@ -42,7 +42,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ];
 
   static const List<String> _titles = [
-    'Controls & Sensors',
+    'Smart home',
     'Door Event Logs',
     'Bluetooth Settings',
   ];
@@ -118,12 +118,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildScaffold(BuildContext context, ApplianceState? state) {
+    final isControlsTab = _currentIndex == 0;
     return Scaffold(
       key: const Key('home_screen'),
       appBar: AppBar(
+        centerTitle: !isControlsTab,
+        titleSpacing: isControlsTab ? 20 : null,
         title: Text(
           _titles[_currentIndex],
           key: const Key('app_bar_title'),
+          style: isControlsTab
+              ? const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                )
+              : null,
         ),
         actions: [
           if (_currentIndex == 1)
@@ -174,47 +184,71 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     VoiceCommandState voiceState, {
     required bool enabled,
   }) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final surfaceColor =
+        isLight ? AppTheme.lightSurface : theme.colorScheme.surface;
+    final borderColor = isLight
+        ? const Color(0xFFECEEF2)
+        : theme.dividerColor.withValues(alpha: 0.2);
     final banner = _buildVoiceStatusBanner(context, voiceState);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ?banner,
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 4),
-          child: Center(
-            child: _buildVoiceCommandButton(
-              context,
-              voiceState,
-              enabled: enabled,
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        border: Border(top: BorderSide(color: borderColor)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ?banner,
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Center(
+              child: _buildVoiceCommandButton(
+                context,
+                voiceState,
+                enabled: enabled,
+              ),
             ),
           ),
-        ),
-        BottomNavigationBar(
-          key: const Key('bottom_navigation_bar'),
-          currentIndex: _currentIndex,
-          onTap: _onTabSelected,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.tune_outlined),
-              activeIcon: Icon(Icons.tune),
-              label: 'Controls',
-              tooltip: 'Controls & Telemetry',
+          BottomNavigationBar(
+            key: const Key('bottom_navigation_bar'),
+            currentIndex: _currentIndex,
+            onTap: _onTabSelected,
+            elevation: 0,
+            backgroundColor: surfaceColor,
+            selectedLabelStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.history_outlined),
-              activeIcon: Icon(Icons.history),
-              label: 'Door Logs',
-              tooltip: 'Door Event Logs',
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.bluetooth_outlined),
-              activeIcon: Icon(Icons.bluetooth),
-              label: 'Bluetooth',
-              tooltip: 'Bluetooth Connection',
-            ),
-          ],
-        ),
-      ],
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.tune_outlined),
+                activeIcon: Icon(Icons.tune),
+                label: 'Controls',
+                tooltip: 'Controls & Telemetry',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.history_outlined),
+                activeIcon: Icon(Icons.history),
+                label: 'Door Logs',
+                tooltip: 'Door Event Logs',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.bluetooth_outlined),
+                activeIcon: Icon(Icons.bluetooth),
+                label: 'Bluetooth',
+                tooltip: 'Bluetooth Connection',
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -222,7 +256,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     BuildContext context,
     VoiceCommandState state,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final String text;
     final IconData icon;
     final Color backgroundColor;
@@ -234,18 +270,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case VoiceListening():
         text = 'Listening...';
         icon = Icons.graphic_eq;
-        backgroundColor = colorScheme.primaryContainer;
-        foregroundColor = colorScheme.onPrimaryContainer;
+        backgroundColor = isLight
+            ? const Color(0xFFE8F0FE)
+            : colorScheme.primaryContainer;
+        foregroundColor = isLight
+            ? AppTheme.primarySeed
+            : colorScheme.onPrimaryContainer;
       case VoicePendingExecution(:final displayLabel):
         text = displayLabel;
         icon = Icons.schedule;
-        backgroundColor = colorScheme.secondaryContainer;
-        foregroundColor = colorScheme.onSecondaryContainer;
+        backgroundColor = isLight
+            ? AppTheme.primarySeed
+            : colorScheme.secondaryContainer;
+        foregroundColor = isLight
+            ? AppTheme.lightSurface
+            : colorScheme.onSecondaryContainer;
       case VoiceError(:final message):
         text = message;
         icon = Icons.error_outline;
-        backgroundColor = colorScheme.errorContainer;
-        foregroundColor = colorScheme.onErrorContainer;
+        backgroundColor = isLight
+            ? AppTheme.alarmActiveColor.withValues(alpha: 0.10)
+            : colorScheme.errorContainer;
+        foregroundColor = isLight
+            ? AppTheme.alarmActiveColor
+            : colorScheme.onErrorContainer;
     }
 
     return Container(
@@ -278,7 +326,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     VoiceCommandState state, {
     required bool enabled,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final IconData icon;
     final String tooltip;
     final Color backgroundColor;
@@ -289,21 +339,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         icon = Icons.mic;
         tooltip = 'Voice Command';
         backgroundColor = enabled
-            ? colorScheme.primary
-            : colorScheme.surfaceContainerHighest;
+            ? (isLight ? AppTheme.primarySeed : colorScheme.primary)
+            : (isLight
+                ? const Color(0xFFE8EAED)
+                : colorScheme.surfaceContainerHighest);
         foregroundColor = enabled
-            ? colorScheme.onPrimary
-            : colorScheme.onSurfaceVariant;
+            ? (isLight ? AppTheme.lightSurface : colorScheme.onPrimary)
+            : (isLight
+                ? AppTheme.lightSecondaryInk
+                : colorScheme.onSurfaceVariant);
       case VoiceListening():
         icon = Icons.mic;
         tooltip = 'Stop Listening';
-        backgroundColor = colorScheme.error;
-        foregroundColor = colorScheme.onError;
+        backgroundColor =
+            isLight ? AppTheme.alarmActiveColor : colorScheme.error;
+        foregroundColor =
+            isLight ? AppTheme.lightSurface : colorScheme.onError;
       case VoicePendingExecution():
         icon = Icons.close;
         tooltip = 'Cancel';
-        backgroundColor = colorScheme.error;
-        foregroundColor = colorScheme.onError;
+        backgroundColor =
+            isLight ? AppTheme.alarmActiveColor : colorScheme.error;
+        foregroundColor =
+            isLight ? AppTheme.lightSurface : colorScheme.onError;
     }
 
     return SizedBox(
@@ -315,7 +373,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Material(
           color: backgroundColor,
           shape: const CircleBorder(),
-          elevation: 4,
+          elevation: enabled ? 3 : 0,
+          shadowColor: backgroundColor.withValues(alpha: 0.35),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: enabled ? () => _voiceController?.onMicButtonPressed() : null,

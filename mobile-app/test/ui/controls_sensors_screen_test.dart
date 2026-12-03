@@ -80,7 +80,11 @@ void main() {
       await tester.pumpWidget(createTestScreen());
       await tester.pumpAndSettle();
 
-      // In disconnected state, switches and buttons should be disabled
+      // Retired slider card must not exist on the dashboard
+      expect(find.byKey(const Key('temperature_limit_card')), findsNothing);
+      expect(find.byKey(const Key('temperature_limit_slider')), findsNothing);
+
+      // In disconnected state, relay switches should be disabled
       final lampSwitch =
           tester.widget<Switch>(find.byKey(const Key('lamp_switch')));
       expect(lampSwitch.onChanged, isNull);
@@ -89,13 +93,17 @@ void main() {
           tester.widget<Switch>(find.byKey(const Key('plug_switch')));
       expect(plugSwitch.onChanged, isNull);
 
+      // Tapping temperature_card opens TemperatureThresholdScreen with Set Limit disabled
+      await tester.tap(find.byKey(const Key('temperature_card')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('temperature_threshold_screen')),
+        findsOneWidget,
+      );
       final setLimitBtn = tester
           .widget<ElevatedButton>(find.byKey(const Key('set_limit_button')));
       expect(setLimitBtn.onPressed, isNull);
-
-      final slider = tester
-          .widget<Slider>(find.byKey(const Key('temperature_limit_slider')));
-      expect(slider.onChanged, isNull);
     });
 
     testWidgets('connected state displays live telemetry and enables controls',
@@ -105,9 +113,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('disconnected_gating_banner')), findsNothing);
+      expect(find.text('DEVICES'), findsOneWidget);
       expect(find.text('26.8 °C'), findsOneWidget);
       expect(find.text('CLOSED'), findsOneWidget);
-      expect(find.text('32 °C'), findsWidgets);
+      expect(find.text('PA2'), findsOneWidget);
+      expect(find.text('PA3'), findsOneWidget);
 
       final lampSwitch =
           tester.widget<Switch>(find.byKey(const Key('lamp_switch')));
@@ -119,13 +129,19 @@ void main() {
       expect(plugSwitch.onChanged, isNotNull);
       expect(plugSwitch.value, isFalse);
 
+      // Tap temperature_card to navigate to TemperatureThresholdScreen
+      await tester.tap(find.byKey(const Key('temperature_card')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('temperature_threshold_screen')),
+        findsOneWidget,
+      );
+      expect(find.text('32 °C'), findsWidgets);
+
       final setLimitBtn = tester
           .widget<ElevatedButton>(find.byKey(const Key('set_limit_button')));
       expect(setLimitBtn.onPressed, isNotNull);
-
-      final slider = tester
-          .widget<Slider>(find.byKey(const Key('temperature_limit_slider')));
-      expect(slider.onChanged, isNotNull);
     });
 
     testWidgets(
@@ -140,9 +156,7 @@ void main() {
 
       // Trigger ALARM:1 edge
       transport.emitIncomingLine('ALARM:1');
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('alarm_alert_banner')), findsOneWidget);
@@ -256,27 +270,39 @@ void main() {
     });
 
     testWidgets(
-        'temperature limit slider adjusts and Set Limit button dispatches LIMIT:<N>',
+        'tapping temperature_card opens dial screen and Set Limit dispatches LIMIT:<N>',
         (tester) async {
       await connectWithState(limit: 30);
       await tester.pumpWidget(createTestScreen());
       await tester.pumpAndSettle();
 
+      // Navigate to TemperatureThresholdScreen
+      await tester.tap(find.byKey(const Key('temperature_card')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('temperature_threshold_screen')),
+        findsOneWidget,
+      );
+
       // Disable autoAck to test in-flight state deterministically
       transport.autoAck = false;
       transport.clearSentLines();
 
-      final sliderFinder = find.byKey(const Key('temperature_limit_slider'));
+      final dialFinder = find.byKey(const Key('temperature_limit_dial'));
       final setLimitBtnFinder = find.byKey(const Key('set_limit_button'));
 
       expect(find.byKey(const Key('set_limit_spinner')), findsNothing);
 
-      // Move slider to 42°C
-      final sliderWidget = tester.widget<Slider>(sliderFinder);
-      sliderWidget.onChanged!(42.0);
+      // Tap right bottom dead-zone of the dial (clamps to 50 °C)
+      final center = tester.getCenter(dialFinder);
+      await tester.tapAt(Offset(center.dx + 35, center.dy + 60));
       await tester.pumpAndSettle();
 
-      expect(find.text('42 °C'), findsWidgets);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('temperature_limit_value'))).data,
+        '50 °C',
+      );
 
       // Tap Set Limit button
       await tester.tap(setLimitBtnFinder);
@@ -284,15 +310,36 @@ void main() {
 
       expect(notifier.state.isLimitInFlight, isTrue);
       expect(find.byKey(const Key('set_limit_spinner')), findsOneWidget);
-      expect(transport.sentLines, contains('LIMIT:42'));
+      expect(transport.sentLines, contains('LIMIT:50'));
 
       // ACK arrives
-      transport.emitIncomingLine('ACK:LIMIT:42');
+      transport.emitIncomingLine('ACK:LIMIT:50');
       await tester.pumpAndSettle();
 
       expect(notifier.state.isLimitInFlight, isFalse);
-      expect(notifier.state.temperatureLimit, 42);
+      expect(notifier.state.temperatureLimit, 50);
       expect(find.byKey(const Key('set_limit_spinner')), findsNothing);
+    });
+
+    testWidgets(
+        'DEVICES 2-column grid renders without overflow on narrow screens',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await connectWithState(temp: 25.0, limit: 30, lamp: true, plug: false);
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('temperature_card')), findsOneWidget);
+      expect(find.byKey(const Key('door_status_card')), findsOneWidget);
+      expect(find.byKey(const Key('lamp_relay_card')), findsOneWidget);
+      expect(find.byKey(const Key('plug_relay_card')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }
