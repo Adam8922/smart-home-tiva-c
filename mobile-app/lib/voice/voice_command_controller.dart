@@ -52,6 +52,7 @@ class VoiceCommandController extends ChangeNotifier {
   bool _initialized = false;
   bool _isInitializing = false;
   bool _disposed = false;
+  int _operationEpoch = 0;
   Timer? _pendingTimer;
   Timer? _errorTimer;
 
@@ -88,6 +89,7 @@ class VoiceCommandController extends ChangeNotifier {
   /// app backgrounding).
   void cancelActiveOperations() {
     if (_disposed) return;
+    _operationEpoch++;
     _pendingTimer?.cancel();
     _pendingTimer = null;
     _errorTimer?.cancel();
@@ -102,6 +104,7 @@ class VoiceCommandController extends ChangeNotifier {
   }
 
   Future<void> _startListening() async {
+    final epoch = _operationEpoch;
     _errorTimer?.cancel();
     _errorTimer = null;
     _isInitializing = true;
@@ -111,7 +114,7 @@ class VoiceCommandController extends ChangeNotifier {
         final status = await speechService.initialize(
           onError: _handleSpeechError,
         );
-        if (_disposed) return;
+        if (_disposed || epoch != _operationEpoch) return;
 
         switch (status) {
           case SpeechInitStatus.ready:
@@ -127,6 +130,9 @@ class VoiceCommandController extends ChangeNotifier {
 
       _setState(const VoiceListening());
       await speechService.startListening(onFinalResult: _handleFinalResult);
+      if (_disposed || epoch != _operationEpoch) {
+        unawaited(speechService.cancelListening());
+      }
     } finally {
       _isInitializing = false;
     }
@@ -179,7 +185,7 @@ class VoiceCommandController extends ChangeNotifier {
         success = await applianceNotifier.setLimit(celsius);
     }
 
-    if (_disposed) return;
+    if (_disposed || _state is! VoiceIdle) return;
     if (!success) {
       _setError(
         applianceNotifier.state.errorMessage ?? 'Failed to send command',
