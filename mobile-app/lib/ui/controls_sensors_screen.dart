@@ -6,6 +6,7 @@ import '../state/appliance_state.dart';
 import '../state/appliance_state_notifier.dart';
 import 'app_scope.dart';
 import 'app_theme.dart';
+import 'door_logs_screen.dart';
 import 'status_banners.dart';
 import 'temperature_threshold_screen.dart';
 
@@ -196,7 +197,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
             ),
           ),
           // Row 1: Room Temp & Door Contact
-          IntrinsicHeight(
+          SizedBox(
+            height: 164,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -212,7 +214,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
           ),
           const SizedBox(height: 12),
           // Row 2: 220V Lamp (PA2) & Power Plug (PA3)
-          IntrinsicHeight(
+          SizedBox(
+            height: 164,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -228,7 +231,6 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                     isOn: state.isLampOn,
                     isInFlight: state.isLampInFlight,
                     canControl: state.canControl,
-                    switchKey: const Key('lamp_switch'),
                     spinnerKey: const Key('lamp_in_flight_spinner'),
                     stateTextKey: const Key('lamp_state_text'),
                     onToggle: (val) => notifier.setLamp(val),
@@ -245,7 +247,6 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                     isOn: state.isPlugOn,
                     isInFlight: state.isPlugInFlight,
                     canControl: state.canControl,
-                    switchKey: const Key('plug_switch'),
                     spinnerKey: const Key('plug_in_flight_spinner'),
                     stateTextKey: const Key('plug_state_text'),
                     onToggle: (val) => notifier.setPlug(val),
@@ -311,12 +312,13 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Room Temp',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -347,6 +349,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                           : (state.temperature != null
                               ? 'Normal range'
                               : 'No data'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
@@ -386,78 +390,106 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     return Container(
       key: const Key('door_status_card'),
       decoration: AppTheme.cardDecoration(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Icon(
-            Icons.security,
-            size: 26,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Door Contact',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface,
-                ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DoorLogsScreen(showAppBar: true),
               ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  key: const Key('door_state_badge'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: doorBadgeColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: doorBadgeColor.withValues(alpha: 0.4),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(
+                      Icons.security,
+                      size: 26,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        doorBadgeIcon,
-                        size: 15,
-                        color: doorBadgeColor,
+                    Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Door Contact',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        doorBadgeText,
-                        key: const Key('door_state_text'),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: doorBadgeColor,
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        key: const Key('door_state_badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: doorBadgeColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: doorBadgeColor.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              doorBadgeIcon,
+                              size: 15,
+                              color: doorBadgeColor,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              doorBadgeText,
+                              key: const Key('door_state_text'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: doorBadgeColor,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Reed sensor (PB2)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Reed sensor (PB2)',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -471,92 +503,101 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     required bool isOn,
     required bool isInFlight,
     required bool canControl,
-    required Key switchKey,
     required Key spinnerKey,
     required Key stateTextKey,
     required ValueChanged<bool> onToggle,
   }) {
     final theme = Theme.of(context);
-    final activeColor = theme.colorScheme.primary;
+    final isLight = theme.brightness == Brightness.light;
+    final activeColor = isLight ? AppTheme.primarySeed : theme.colorScheme.primary;
     final mutedColor = theme.colorScheme.onSurfaceVariant;
+
+    final decoration = isOn
+        ? BoxDecoration(
+            color: activeColor,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: isLight ? AppTheme.softCardShadow : null,
+          )
+        : AppTheme.cardDecoration(context);
+
+    final titleColor = isOn ? Colors.white : theme.colorScheme.onSurface;
+    final subColor = isOn ? Colors.white.withValues(alpha: 0.85) : mutedColor;
+    final iconColor = isOn ? Colors.white : mutedColor;
+    final stateColor = isOn ? Colors.white : mutedColor;
 
     return Container(
       key: cardKey,
-      decoration: AppTheme.cardDecoration(context),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(
-                icon,
-                size: 26,
-                color: isOn ? activeColor : mutedColor,
-              ),
-              const Spacer(),
-              if (isInFlight)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: SizedBox(
-                    key: spinnerKey,
-                    width: 16,
-                    height: 16,
-                    child: const CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              SizedBox(
-                height: 30,
-                child: Transform.scale(
-                  scale: 0.85,
-                  alignment: Alignment.centerRight,
-                  child: Switch(
-                    key: switchKey,
-                    value: isOn,
-                    onChanged: canControl && !isInFlight ? onToggle : null,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    pinLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: mutedColor,
+      decoration: decoration,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: canControl && !isInFlight ? () => onToggle(!isOn) : null,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: 26,
+                      color: iconColor,
                     ),
-                  ),
-                  Text(
-                    isOn ? 'ON' : 'OFF',
-                    key: stateTextKey,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isOn ? activeColor : mutedColor,
+                    const Spacer(),
+                    if (isInFlight)
+                      SizedBox(
+                        key: spinnerKey,
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: isOn ? Colors.white : activeColor,
+                        ),
+                      ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: titleColor,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(height: 3),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          pinLabel,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: subColor,
+                          ),
+                        ),
+                        Text(
+                          isOn ? 'ON' : 'OFF',
+                          key: stateTextKey,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: stateColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

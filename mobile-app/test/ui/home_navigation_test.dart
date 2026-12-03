@@ -66,70 +66,51 @@ void main() {
       );
     }
 
-    testWidgets('initial view renders Tab 0 (Controls & Sensors)', (tester) async {
+    testWidgets('initial view renders Smart home dashboard without bottom nav bar',
+        (tester) async {
       await tester.pumpWidget(createTestApp());
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('controls_sensors_screen')), findsOneWidget);
       expect(find.byKey(const Key('door_logs_screen')), findsNothing);
       expect(find.byKey(const Key('bluetooth_settings_screen')), findsNothing);
+      expect(find.byKey(const Key('bottom_navigation_bar')), findsNothing);
 
-      // Verify AppBar title for tab 0
+      // Verify AppBar title and centered larger mic button
       expect(find.text('Smart home'), findsOneWidget);
-
-      // Verify bottom navigation bar has 3 items
-      final navBar = tester.widget<BottomNavigationBar>(
-        find.byKey(const Key('bottom_navigation_bar')),
-      );
-      expect(navBar.items.length, 3);
-      expect(navBar.currentIndex, 0);
+      final micSize = tester.getSize(find.byKey(const Key('voice_command_button')));
+      expect(micSize.width, 64);
+      expect(micSize.height, 64);
     });
 
-    testWidgets('tapping Door Logs tab switches active view to Tab 1', (tester) async {
+    testWidgets('tapping Door Contact card opens Door Logs screen',
+        (tester) async {
       await tester.pumpWidget(createTestApp());
       await tester.pumpAndSettle();
 
-      // Tap tab 1 (Door Logs)
-      await tester.tap(find.text('Door Logs'));
+      await tester.tap(find.byKey(const Key('door_status_card')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('door_logs_screen')), findsOneWidget);
       expect(find.widgetWithText(AppBar, 'Door Event Logs'), findsOneWidget);
 
-      final navBar = tester.widget<BottomNavigationBar>(
-        find.byKey(const Key('bottom_navigation_bar')),
-      );
-      expect(navBar.currentIndex, 1);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('controls_sensors_screen')), findsOneWidget);
     });
 
-    testWidgets('tapping Bluetooth tab switches active view to Tab 2', (tester) async {
+    testWidgets('tapping Bluetooth badge opens Bluetooth Settings screen',
+        (tester) async {
       await tester.pumpWidget(createTestApp());
       await tester.pumpAndSettle();
 
-      // Tap tab 2 (Bluetooth)
-      await tester.tap(find.text('Bluetooth'));
+      await tester.tap(find.byKey(const Key('app_bar_connection_badge')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('bluetooth_settings_screen')), findsOneWidget);
-      expect(find.text('Bluetooth Settings'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Bluetooth Settings'), findsOneWidget);
 
-      final navBar = tester.widget<BottomNavigationBar>(
-        find.byKey(const Key('bottom_navigation_bar')),
-      );
-      expect(navBar.currentIndex, 2);
-    });
-
-    testWidgets('switching tabs preserves state across IndexedStack', (tester) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pumpAndSettle();
-
-      // Switch to tab 2
-      await tester.tap(find.text('Bluetooth'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('bluetooth_settings_screen')), findsOneWidget);
-
-      // Switch back to tab 0
-      await tester.tap(find.text('Controls'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('controls_sensors_screen')), findsOneWidget);
       expect(find.text('Smart home'), findsOneWidget);
@@ -166,7 +147,8 @@ void main() {
       expect(find.text('CONNECTED'), findsWidgets);
     });
 
-    testWidgets('tapping Door Logs icon switches to Tab 1 without triggering voice listening',
+    testWidgets(
+        'tapping Door Contact card opens Door Logs without triggering voice listening',
         (tester) async {
       final speechService = _NoOpSpeechService();
       await tester.pumpWidget(
@@ -182,7 +164,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.history_outlined));
+      await tester.tap(find.byKey(const Key('door_status_card')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('door_logs_screen')), findsOneWidget);
@@ -190,25 +172,6 @@ void main() {
       expect(speechService.initializeCallCount, 0);
       expect(speechService.startListeningCallCount, 0);
       expect(find.byKey(const Key('voice_status_banner')), findsNothing);
-
-      final navBar = tester.widget<BottomNavigationBar>(
-        find.byKey(const Key('bottom_navigation_bar')),
-      );
-      expect(navBar.currentIndex, 1);
-    });
-
-    testWidgets('renders correctly when starting directly at initialIndex = 2',
-        (tester) async {
-      await tester.pumpWidget(createTestApp(initialIndex: 2));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('bluetooth_settings_screen')), findsOneWidget);
-      expect(find.text('Bluetooth Settings'), findsOneWidget);
-
-      final navBar = tester.widget<BottomNavigationBar>(
-        find.byKey(const Key('bottom_navigation_bar')),
-      );
-      expect(navBar.currentIndex, 2);
     });
   });
 }
