@@ -1,43 +1,51 @@
 #include "relays.h"
-#include "pin_map.h"
-#include "tm4c123gh6pm.h"
-#include <stdbool.h>
-#include <stdint.h>
+#include "../drivers/gpio.h"
 
-#define RELAY_PINS (RELAY_LAMP_PIN | RELAY_PLUG_PIN)
+#define LAMP_RELAY_PIN   2u /* PA2 */
+#define PLUG_RELAY_PIN   3u /* PA3 */
 
-// Relays are active-low: 0 = ON, 1 = OFF
-static void Relays_WritePin(uint32_t pin, bool on) {
-    if (on) {
-        RELAY_GPIO_DATA_R &= ~pin;
-    } else {
-        RELAY_GPIO_DATA_R |= pin;
-    }
+#define RELAY_ACTIVE_LOW 1
+
+static bool s_lamp_on = false; //status of lamp and plug
+static bool s_plug_on = false;
+
+static bool Relay_LevelForState(bool on)
+{
+#if RELAY_ACTIVE_LOW
+    return !on;
+#else
+    return on;
+#endif
 }
 
-void Relays_Init(void) {
-    SYSCTL_RCGCGPIO_R |= RELAY_GPIO_RCGC;
-    while ((SYSCTL_PRGPIO_R & RELAY_GPIO_PR) == 0) {
-    }
+void Relays_Init(void) //we initalize both relays here
+{
+    GPIO_PortA_InitPin(LAMP_RELAY_PIN, GPIO_OUTPUT, GPIO_PULL_NONE);
+    GPIO_PortA_InitPin(PLUG_RELAY_PIN, GPIO_OUTPUT, GPIO_PULL_NONE);
 
-    RELAY_GPIO_AFSEL_R &= ~RELAY_PINS;
-    RELAY_GPIO_DATA_R |= RELAY_PINS;    // Preload OFF (high) before enabling outputs
-    RELAY_GPIO_DIR_R |= RELAY_PINS;
-    RELAY_GPIO_DEN_R |= RELAY_PINS;
+    /* Safe start: make sure both relays start OFF */
+    Relays_SetLamp(false);
+    Relays_SetPlug(false);
 }
 
-void Relays_SetLamp(bool on) {
-    Relays_WritePin(RELAY_LAMP_PIN, on);
+void Relays_SetLamp(bool on) //turns on the lamba
+{
+    s_lamp_on = on;
+    GPIO_PortA_WritePin(LAMP_RELAY_PIN, Relay_LevelForState(on)); //on cuz it's active low
 }
 
-bool Relays_GetLamp(void) {
-    return (RELAY_GPIO_DATA_R & RELAY_LAMP_PIN) == 0;
+void Relays_SetPlug(bool on) //turns on the plugaya
+{
+    s_plug_on = on;
+    GPIO_PortA_WritePin(PLUG_RELAY_PIN, Relay_LevelForState(on));
 }
 
-void Relays_SetPlug(bool on) {
-    Relays_WritePin(RELAY_PLUG_PIN, on);
+bool Relays_IsLampOn(void) //main.c calls these to return the status
+{
+    return s_lamp_on;
 }
 
-bool Relays_GetPlug(void) {
-    return (RELAY_GPIO_DATA_R & RELAY_PLUG_PIN) == 0;
+bool Relays_IsPlugOn(void)
+{
+    return s_plug_on;
 }

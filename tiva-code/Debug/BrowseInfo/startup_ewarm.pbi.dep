@@ -1,4 +1,6 @@
 E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\Debug\BrowseInfo\startup_ewarm.pbi: \
+  E:\ASU\Fall\ 2026\Embeded\tivawaare\inc\hw_types.h \
+  E:\ASU\Fall\ 2026\Embeded\tivawaare\inc\hw_nvic.h \
   C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Product.h \
   C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Config_Normal.h \
   C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Defaults.h \

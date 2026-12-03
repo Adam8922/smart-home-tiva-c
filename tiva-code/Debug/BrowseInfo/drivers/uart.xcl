@@ -11,11 +11,35 @@ E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\Debug\BrowseInfo\drivers\uart.pbi
 -I
 E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\drivers
 -I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\app\
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\config\
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\drivers\
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\modules\
+-I
+E:\ASU\Fall 2026\Embeded\tivawaare\
+-I
 C:\Program Files\IAR Systems\Embedded Workbench 9.0\arm\inc\c\aarch32
 -I
 C:\Program Files\IAR Systems\Embedded Workbench 9.0\arm\inc
 -I
 C:\Program Files\IAR Systems\Embedded Workbench 9.0\arm\inc\c
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\app
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\config
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\drivers
+-I
+E:\ASU\Fall 2026\Embeded\Smart Home\tiva-code\modules
+-I
+E:\ASU\Fall 2026\Embeded\tivawaare
 -D__CHAR_BITS__=8
 -D__CHAR_MAX__=0xff
 -D__CHAR_MIN__=0

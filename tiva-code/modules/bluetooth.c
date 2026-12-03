@@ -24,7 +24,7 @@ static bool Bluetooth_CheckRxFault(void)
 
     s_line_len = 0u;
     s_line_ready = false;
-    s_line_overflow = true;
+    s_line_overflow = false;
     s_cr_seen = false;
     return true;
 }

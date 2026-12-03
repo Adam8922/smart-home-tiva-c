@@ -4,7 +4,9 @@
 #include <stdbool.h>
 
 void Relays_Init(void);
-void Relays_SetLamp(bool on);   bool Relays_GetLamp(void);   /* PA2 */
-void Relays_SetPlug(bool on);   bool Relays_GetPlug(void);   /* PA3 */
+void Relays_SetLamp(bool on);
+void Relays_SetPlug(bool on);
+bool Relays_IsLampOn(void);
+bool Relays_IsPlugOn(void);
 
 #endif

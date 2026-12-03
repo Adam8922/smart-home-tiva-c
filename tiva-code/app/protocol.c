@@ -14,10 +14,11 @@ static void Protocol_SendTemp(float t) {
 
 // Send current state of all devices and sensors
 static void Protocol_SendStatus(void) {
-    Bluetooth_SendKeyValue("ACK", Relays_GetLamp() ? "LAMP:1" : "LAMP:0");
-    Bluetooth_SendKeyValue("ACK", Relays_GetPlug() ? "PLUG:1" : "PLUG:0");
+    Bluetooth_SendKeyValue("LAMP", Relays_IsLampOn() ? "1" : "0");
+    Bluetooth_SendKeyValue("PLUG", Relays_IsPlugOn() ? "1" : "0");
     Bluetooth_SendKeyValue("DOOR", Door_IsOpen() ? "OPEN" : "CLOSED");
     Protocol_SendTemp(Temp_GetCelsius());
+    Bluetooth_SendKeyInt("LIMIT", Temp_GetLimit());
     Bluetooth_SendKeyValue("ALARM", Temp_IsAlarm() ? "1" : "0");
 }
 
@@ -66,8 +67,9 @@ void Protocol_Process(void) {
     bool flag;
 
     Bluetooth_Update(); // process incoming UART bytes
-    if (Bluetooth_ConsumeLine(line, sizeof(line))) {
+    while (Bluetooth_ConsumeLine(line, sizeof(line))) {
         Protocol_HandleLine(line);
+        Bluetooth_Update();
     }
     // Send updates whenever temperature, door, or alarm state changes
     if (Temp_ConsumeSampleReady(&temp_c)) Protocol_SendTemp(temp_c);

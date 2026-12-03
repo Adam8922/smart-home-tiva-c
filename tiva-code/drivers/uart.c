@@ -110,6 +110,7 @@ void UART1_Init(uint32_t sys_clk_hz, uint32_t baud)
                           | PB0_PB1_PCTL_UART;     /* select U1Rx/U1Tx       */
     GPIO_PORTB_DEN_R   |= PB0_PB1_PINS;            /* digital enable         */
     GPIO_PORTB_AMSEL_R &= ~PB0_PB1_PINS;           /* no analog              */
+    GPIO_PORTB_PUR_R   |= (1u << 0);               /* keep U1Rx idle high if line floats */
 
     /* 3. Configure UART1 (must be disabled while changing settings)
      * Baud divisor = SysClk / (16 * baud). Scaled by 64 and rounded:

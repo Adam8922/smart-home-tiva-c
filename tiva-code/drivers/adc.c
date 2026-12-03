@@ -40,6 +40,9 @@ void ADC0_Init(void)
     /* 7. Clear any previous completion flag */
     ADC0_ISC_R = SS3_BIT;
 
+    /* Enable 64x hardware oversampling to smooth ADC noise */
+    ADC0_SAC_R = ADC_SAC_AVG_64X;
+    
     /* 8. Enable Sample Sequencer 3 */
     ADC0_ACTSS_R |= SS3_BIT;
 }

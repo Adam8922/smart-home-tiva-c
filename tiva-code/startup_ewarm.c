@@ -57,7 +57,7 @@ extern void UART1_Handler(void);
 // Reserve space for the system stack.
 //
 //*****************************************************************************
-static uint32_t pui32Stack[64] @ ".noinit";
+static uint32_t pui32Stack[512] @ ".noinit";
 
 //*****************************************************************************
 //
