@@ -37,6 +37,7 @@ dependencies:
   flutter_classic_bluetooth: ^1.7.6
 
   material_ui: any
+  speech_to_text: ^7.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
