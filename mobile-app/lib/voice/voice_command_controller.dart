@@ -133,6 +133,10 @@ class VoiceCommandController extends ChangeNotifier {
       if (_disposed || epoch != _operationEpoch) {
         unawaited(speechService.cancelListening());
       }
+    } catch (error) {
+      if (!_disposed && epoch == _operationEpoch) {
+        _setError('Speech recognition error: $error');
+      }
     } finally {
       _isInitializing = false;
     }

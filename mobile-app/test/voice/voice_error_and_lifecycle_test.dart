@@ -13,6 +13,7 @@ import 'package:mobile_app/voice/voice_command_controller.dart';
 class FakeSpeechToTextService implements SpeechToTextService {
   SpeechInitStatus initStatus = SpeechInitStatus.ready;
   Completer<SpeechInitStatus>? pendingInitCompleter;
+  Object? startListeningError;
   bool _listening = false;
 
   int initializeCallCount = 0;
@@ -44,6 +45,9 @@ class FakeSpeechToTextService implements SpeechToTextService {
     required SpeechTranscriptCallback onFinalResult,
   }) async {
     startListeningCallCount++;
+    if (startListeningError != null) {
+      throw startListeningError!;
+    }
     _listening = true;
     _onFinalResult = onFinalResult;
   }
@@ -128,6 +132,16 @@ void main() {
 
       expect(controller.state, isA<VoiceIdle>());
       expect(speechService.startListeningCallCount, 0);
+    });
+
+    test('transitions to VoiceError if startListening() throws instead of staying in VoiceListening', () async {
+      speechService.startListeningError = StateError('mic hardware failure');
+
+      await controller.onMicButtonPressed();
+
+      expect(controller.state, isA<VoiceError>());
+      final errorState = controller.state as VoiceError;
+      expect(errorState.message, contains('Speech recognition error:'));
     });
 
     test('failed dispatch timeout does not overwrite a newer listening session', () async {

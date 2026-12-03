@@ -179,38 +179,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       mainAxisSize: MainAxisSize.min,
       children: [
         ?banner,
-        Stack(
-          alignment: Alignment.topCenter,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 22),
-              child: BottomNavigationBar(
-                key: const Key('bottom_navigation_bar'),
-                currentIndex: _currentIndex,
-                onTap: _onTabSelected,
-                items: const [
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.tune_outlined),
-                    activeIcon: Icon(Icons.tune),
-                    label: 'Controls',
-                    tooltip: 'Controls & Telemetry',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.history_outlined),
-                    activeIcon: Icon(Icons.history),
-                    label: 'Door Logs',
-                    tooltip: 'Door Event Logs',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: Icon(Icons.bluetooth_outlined),
-                    activeIcon: Icon(Icons.bluetooth),
-                    label: 'Bluetooth',
-                    tooltip: 'Bluetooth Connection',
-                  ),
-                ],
-              ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Center(
+            child: _buildVoiceCommandButton(
+              context,
+              voiceState,
+              enabled: enabled,
             ),
-            _buildVoiceCommandButton(context, voiceState, enabled: enabled),
+          ),
+        ),
+        BottomNavigationBar(
+          key: const Key('bottom_navigation_bar'),
+          currentIndex: _currentIndex,
+          onTap: _onTabSelected,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.tune_outlined),
+              activeIcon: Icon(Icons.tune),
+              label: 'Controls',
+              tooltip: 'Controls & Telemetry',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.history_outlined),
+              activeIcon: Icon(Icons.history),
+              label: 'Door Logs',
+              tooltip: 'Door Event Logs',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bluetooth_outlined),
+              activeIcon: Icon(Icons.bluetooth),
+              label: 'Bluetooth',
+              tooltip: 'Bluetooth Connection',
+            ),
           ],
         ),
       ],
