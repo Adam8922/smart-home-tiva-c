@@ -149,7 +149,7 @@ void main() {
       );
     }
 
-    testWidgets('renders circular mic button centered in bottom bar across tabs', (tester) async {
+    testWidgets('renders circular mic button centered at bottom of HomeScreen', (tester) async {
       await tester.pumpWidget(createApp());
       await tester.pumpAndSettle();
 
@@ -160,18 +160,9 @@ void main() {
         findsOneWidget,
       );
 
-      final navBarRect = tester.getRect(find.byKey(const Key('bottom_navigation_bar')));
+      final screenRect = tester.getRect(find.byKey(const Key('home_screen')));
       final buttonRect = tester.getRect(buttonFinder);
-      expect(buttonRect.center.dx, moreOrLessEquals(navBarRect.center.dx, epsilon: 2.0));
-
-      // Still visible when switching tabs
-      await tester.tap(find.text('Door Logs'));
-      await tester.pumpAndSettle();
-      expect(buttonFinder, findsOneWidget);
-
-      await tester.tap(find.text('Bluetooth'));
-      await tester.pumpAndSettle();
-      expect(buttonFinder, findsOneWidget);
+      expect(buttonRect.center.dx, moreOrLessEquals(screenRect.center.dx, epsilon: 2.0));
     });
 
     testWidgets('tap mic shows Listening... banner and second tap cancels to idle', (tester) async {

@@ -38,6 +38,7 @@ class BluetoothSettingsScreen extends StatefulWidget {
   final bool? isMockTransport;
   final ValueChanged<bool>? onToggleMockTransport;
   final List<PairedDeviceInfo>? initialDevices;
+  final bool showAppBar;
 
   const BluetoothSettingsScreen({
     super.key,
@@ -46,6 +47,7 @@ class BluetoothSettingsScreen extends StatefulWidget {
     this.isMockTransport,
     this.onToggleMockTransport,
     this.initialDevices,
+    this.showAppBar = false,
   });
 
   @override
@@ -186,6 +188,11 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
         final state = notifier.state;
         return Scaffold(
           key: const Key('bluetooth_settings_screen'),
+          appBar: widget.showAppBar
+              ? AppBar(
+                  title: const Text('Bluetooth Settings'),
+                )
+              : null,
           body: RefreshIndicator(
             onRefresh: _queryBondedDevices,
             child: ListView(

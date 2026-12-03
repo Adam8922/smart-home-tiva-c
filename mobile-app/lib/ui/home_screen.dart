@@ -8,13 +8,9 @@ import 'app_scope.dart';
 import 'app_theme.dart';
 import 'bluetooth_settings_screen.dart';
 import 'controls_sensors_screen.dart';
-import 'door_logs_screen.dart';
 
-/// Root navigation shell housing the persistent [BottomNavigationBar] and
-/// switching between the 3 primary application destinations:
-/// 1. Controls & Sensors (Dashboard)
-/// 2. Door Event Logs
-/// 3. Bluetooth Connection Settings
+/// Root dashboard shell hosting the Smart home dashboard, top-right Bluetooth
+/// settings trigger, and bottom Voice Command control.
 class HomeScreen extends StatefulWidget {
   final int initialIndex;
   final SpeechToTextService? speechService;
@@ -30,27 +26,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  late int _currentIndex;
   VoiceCommandController? _voiceController;
   SpeechToTextService? _resolvedSpeechService;
   ApplianceStateNotifier? _resolvedNotifier;
 
-  static const List<Widget> _screens = [
-    ControlsSensorsScreen(),
-    DoorLogsScreen(showAppBar: false),
-    BluetoothSettingsScreen(),
-  ];
-
-  static const List<String> _titles = [
-    'Controls & Sensors',
-    'Door Event Logs',
-    'Bluetooth Settings',
-  ];
-
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -96,12 +78,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  void _onTabSelected(int index) {
-    if (_currentIndex != index) {
-      setState(() => _currentIndex = index);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final appScope = AppScope.maybeOf(context);
@@ -121,35 +97,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Scaffold(
       key: const Key('home_screen'),
       appBar: AppBar(
-        title: Text(
-          _titles[_currentIndex],
-          key: const Key('app_bar_title'),
+        centerTitle: false,
+        titleSpacing: 20,
+        title: const Text(
+          'Smart home',
+          key: Key('app_bar_title'),
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
         ),
         actions: [
-          if (_currentIndex == 1)
-            IconButton(
-              key: const Key('clear_history_button'),
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Clear History',
-              onPressed: () {
-                final repo = AppScope.maybeOf(context)?.doorLogRepository;
-                if (repo != null) {
-                  DoorLogsScreen.showClearConfirmationDialog(context, repo);
-                }
-              },
-            ),
           if (state != null)
             _buildAppBarStatusBadge(context, state.connectionStatus)
           else
             _buildAppBarStatusBadge(context, ConnectionStatus.disconnected),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
-      body: IndexedStack(
-        key: const Key('home_indexed_stack'),
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: const ControlsSensorsScreen(),
       bottomNavigationBar: _buildBottomBar(context),
     );
   }
@@ -174,47 +141,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     VoiceCommandState voiceState, {
     required bool enabled,
   }) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final surfaceColor =
+        isLight ? AppTheme.lightSurface : theme.colorScheme.surface;
+    final borderColor = isLight
+        ? const Color(0xFFECEEF2)
+        : theme.dividerColor.withValues(alpha: 0.2);
     final banner = _buildVoiceStatusBanner(context, voiceState);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ?banner,
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 4),
-          child: Center(
-            child: _buildVoiceCommandButton(
-              context,
-              voiceState,
-              enabled: enabled,
-            ),
-          ),
-        ),
-        BottomNavigationBar(
-          key: const Key('bottom_navigation_bar'),
-          currentIndex: _currentIndex,
-          onTap: _onTabSelected,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.tune_outlined),
-              activeIcon: Icon(Icons.tune),
-              label: 'Controls',
-              tooltip: 'Controls & Telemetry',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.history_outlined),
-              activeIcon: Icon(Icons.history),
-              label: 'Door Logs',
-              tooltip: 'Door Event Logs',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.bluetooth_outlined),
-              activeIcon: Icon(Icons.bluetooth),
-              label: 'Bluetooth',
-              tooltip: 'Bluetooth Connection',
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        border: Border(top: BorderSide(color: borderColor)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ?banner,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: _buildVoiceCommandButton(
+                  context,
+                  voiceState,
+                  enabled: enabled,
+                ),
+              ),
             ),
           ],
         ),
-      ],
+      ),
     );
   }
 
@@ -222,7 +181,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     BuildContext context,
     VoiceCommandState state,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final String text;
     final IconData icon;
     final Color backgroundColor;
@@ -234,18 +195,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case VoiceListening():
         text = 'Listening...';
         icon = Icons.graphic_eq;
-        backgroundColor = colorScheme.primaryContainer;
-        foregroundColor = colorScheme.onPrimaryContainer;
+        backgroundColor = isLight
+            ? const Color(0xFFE8F0FE)
+            : colorScheme.primaryContainer;
+        foregroundColor = isLight
+            ? AppTheme.primarySeed
+            : colorScheme.onPrimaryContainer;
       case VoicePendingExecution(:final displayLabel):
         text = displayLabel;
         icon = Icons.schedule;
-        backgroundColor = colorScheme.secondaryContainer;
-        foregroundColor = colorScheme.onSecondaryContainer;
+        backgroundColor = isLight
+            ? AppTheme.primarySeed
+            : colorScheme.secondaryContainer;
+        foregroundColor = isLight
+            ? AppTheme.lightSurface
+            : colorScheme.onSecondaryContainer;
       case VoiceError(:final message):
         text = message;
         icon = Icons.error_outline;
-        backgroundColor = colorScheme.errorContainer;
-        foregroundColor = colorScheme.onErrorContainer;
+        backgroundColor = isLight
+            ? AppTheme.alarmActiveColor.withValues(alpha: 0.10)
+            : colorScheme.errorContainer;
+        foregroundColor = isLight
+            ? AppTheme.alarmActiveColor
+            : colorScheme.onErrorContainer;
     }
 
     return Container(
@@ -278,7 +251,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     VoiceCommandState state, {
     required bool enabled,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isLight = theme.brightness == Brightness.light;
     final IconData icon;
     final String tooltip;
     final Color backgroundColor;
@@ -289,38 +264,47 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         icon = Icons.mic;
         tooltip = 'Voice Command';
         backgroundColor = enabled
-            ? colorScheme.primary
-            : colorScheme.surfaceContainerHighest;
+            ? (isLight ? AppTheme.primarySeed : colorScheme.primary)
+            : (isLight
+                ? const Color(0xFFE8EAED)
+                : colorScheme.surfaceContainerHighest);
         foregroundColor = enabled
-            ? colorScheme.onPrimary
-            : colorScheme.onSurfaceVariant;
+            ? (isLight ? AppTheme.lightSurface : colorScheme.onPrimary)
+            : (isLight
+                ? AppTheme.lightSecondaryInk
+                : colorScheme.onSurfaceVariant);
       case VoiceListening():
         icon = Icons.mic;
         tooltip = 'Stop Listening';
-        backgroundColor = colorScheme.error;
-        foregroundColor = colorScheme.onError;
+        backgroundColor =
+            isLight ? AppTheme.alarmActiveColor : colorScheme.error;
+        foregroundColor =
+            isLight ? AppTheme.lightSurface : colorScheme.onError;
       case VoicePendingExecution():
         icon = Icons.close;
         tooltip = 'Cancel';
-        backgroundColor = colorScheme.error;
-        foregroundColor = colorScheme.onError;
+        backgroundColor =
+            isLight ? AppTheme.alarmActiveColor : colorScheme.error;
+        foregroundColor =
+            isLight ? AppTheme.lightSurface : colorScheme.onError;
     }
 
     return SizedBox(
       key: const Key('voice_command_button'),
-      width: 48,
-      height: 48,
+      width: 64,
+      height: 64,
       child: Tooltip(
         message: tooltip,
         child: Material(
           color: backgroundColor,
           shape: const CircleBorder(),
-          elevation: 4,
+          elevation: enabled ? 4 : 0,
+          shadowColor: backgroundColor.withValues(alpha: 0.35),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: enabled ? () => _voiceController?.onMicButtonPressed() : null,
             child: Center(
-              child: Icon(icon, color: foregroundColor, size: 24),
+              child: Icon(icon, color: foregroundColor, size: 30),
             ),
           ),
         ),
@@ -338,30 +322,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10.0),
       child: Tooltip(
-        message: 'Link: ${AppTheme.connectionStatusLabel(status)}',
-        child: Container(
+        message: 'Bluetooth Settings (${AppTheme.connectionStatusLabel(status)})',
+        child: InkWell(
           key: const Key('app_bar_connection_badge'),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: color.withValues(alpha: 0.4)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 5),
-              Text(
-                status.name.toUpperCase(),
-                style: TextStyle(
-                  color: color,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const BluetoothSettingsScreen(showAppBar: true),
               ),
-            ],
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: color.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 5),
+                Text(
+                  status.name.toUpperCase(),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -16,8 +16,40 @@ class AppTheme {
   static const Color doorClosedColor = Color(0xFF2E7D32); // Green 800
 
   // Brand primary palette
-  static const Color primarySeed = Color(0xFF0D7377); // Deep Teal
-  static const Color secondarySeed = Color(0xFF14FFEC);
+  static const Color primarySeed = Color(0xFF1A73E8); // Vibrant Blue
+  static const Color secondarySeed = Color(0xFF4285F4);
+
+  // Light theme surface & ink tokens (scoped to Brightness.light)
+  static const Color lightScaffoldBackground = Color(0xFFF7F8FA);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightPrimaryInk = Color(0xFF1A1D1F);
+  static const Color lightSecondaryInk = Color(0xFF8E929B);
+
+  /// Soft diffused shadow for light-mode elevated cards.
+  static List<BoxShadow> get softCardShadow => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.05),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ];
+
+  /// Reusable soft-shadowed white card decoration for light-mode surfaces,
+  /// falling back to the active theme's surface color in dark mode.
+  static BoxDecoration cardDecoration(
+    BuildContext context, {
+    Border? border,
+    double borderRadius = 16,
+  }) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    return BoxDecoration(
+      color: isLight ? lightSurface : theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(borderRadius),
+      border: border,
+      boxShadow: isLight ? softCardShadow : null,
+    );
+  }
 
   /// Resolves the theme color corresponding to a [ConnectionStatus].
   static Color connectionStatusColor(ConnectionStatus status) {
@@ -63,39 +95,51 @@ class AppTheme {
 
   /// Light theme definition.
   static ThemeData get lightTheme {
-    final colorScheme = ColorScheme.fromSeed(
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: primarySeed,
       brightness: Brightness.light,
+    );
+    final colorScheme = baseScheme.copyWith(
+      primary: primarySeed,
+      surface: lightSurface,
+      onSurface: lightPrimaryInk,
+      onSurfaceVariant: lightSecondaryInk,
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFFF7F9FA),
-      appBarTheme: AppBarTheme(
+      scaffoldBackgroundColor: lightScaffoldBackground,
+      appBarTheme: const AppBarTheme(
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        titleTextStyle: const TextStyle(
+        scrolledUnderElevation: 0,
+        backgroundColor: lightScaffoldBackground,
+        foregroundColor: lightPrimaryInk,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          color: lightPrimaryInk,
           fontSize: 18,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.2,
         ),
       ),
       cardTheme: CardThemeData(
-        elevation: 1.5,
+        color: lightSurface,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withValues(alpha: 0.05),
+        elevation: 3,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
       ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: colorScheme.surface,
-        selectedItemColor: colorScheme.primary,
-        unselectedItemColor: Colors.grey[600],
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: lightSurface,
+        selectedItemColor: primarySeed,
+        unselectedItemColor: lightSecondaryInk,
         type: BottomNavigationBarType.fixed,
-        elevation: 8,
+        elevation: 0,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
