@@ -115,8 +115,14 @@ void main() {
       expect(find.text('DEVICES'), findsOneWidget);
       expect(find.text('26.8 °C'), findsOneWidget);
       expect(find.text('CLOSED'), findsOneWidget);
-      expect(find.text('PA2'), findsOneWidget);
-      expect(find.text('PA3'), findsOneWidget);
+      expect(find.text('Smart Lamp'), findsOneWidget);
+      expect(find.text('220V Lamp'), findsNothing);
+      expect(find.text('Room light'), findsOneWidget);
+      expect(find.text('Wall outlet'), findsOneWidget);
+      expect(find.text('Door sensor'), findsOneWidget);
+      expect(find.text('PA2'), findsNothing);
+      expect(find.text('PA3'), findsNothing);
+      expect(find.text('Reed sensor (PB2)'), findsNothing);
 
       expect(find.text('OFF'), findsNWidgets(2));
       final lampBox = tester

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'state/state.dart';
 import 'storage/storage.dart';
 import 'transport/transport.dart';
@@ -38,12 +39,16 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   late ApplianceStateNotifier _notifier;
   late DoorLogRepository _doorLogRepository;
   late SpeechToTextService _speechService;
+  ThemeMode _themeMode = ThemeMode.system;
   bool _ownsNotifier = false;
   bool _ownsDoorLogRepository = false;
+
+  static const String _themeModePrefKey = 'app_theme_mode';
 
   @override
   void initState() {
     super.initState();
+    _loadThemeMode();
     _useMock = widget.initialUseMock;
     _speechService = widget.initialSpeechService ?? OsSpeechToTextService();
     _transport = widget.initialTransport ??
@@ -69,6 +74,34 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
         doorLogRepository: _doorLogRepository,
       );
       _ownsNotifier = true;
+    }
+  }
+
+  Future<void> _loadThemeMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_themeModePrefKey);
+      if (saved == null || !mounted) return;
+      final parsed = ThemeMode.values.firstWhere(
+        (m) => m.name == saved,
+        orElse: () => ThemeMode.system,
+      );
+      if (parsed != _themeMode && mounted) {
+        setState(() => _themeMode = parsed);
+      }
+    } catch (_) {
+      // Fallback to ThemeMode.system if SharedPreferences is unavailable.
+    }
+  }
+
+  Future<void> _handleThemeModeChanged(ThemeMode mode) async {
+    if (_themeMode == mode) return;
+    setState(() => _themeMode = mode);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themeModePrefKey, mode.name);
+    } catch (_) {
+      // Ignore persistence errors; in-memory theme still updates.
     }
   }
 
@@ -117,11 +150,13 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       speechService: _speechService,
       isMockTransport: _useMock || _transport is MockBluetoothTransport,
       onToggleMockTransport: _handleToggleMock,
+      themeMode: _themeMode,
+      onThemeModeChanged: _handleThemeModeChanged,
       child: MaterialApp(
         title: 'Home Appliances Control',
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.system,
+        themeMode: _themeMode,
         debugShowCheckedModeBanner: false,
         home: const HomeScreen(),
       ),

@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_app/main.dart';
 import 'package:mobile_app/state/state.dart';
 import 'package:mobile_app/transport/mock_bluetooth_transport.dart';
 import 'package:mobile_app/ui/ui.dart';
 import 'package:mobile_app/voice/speech_to_text_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _NoOpSpeechService implements SpeechToTextService {
   int initializeCallCount = 0;
@@ -81,6 +83,17 @@ void main() {
       final micSize = tester.getSize(find.byKey(const Key('voice_command_button')));
       expect(micSize.width, 64);
       expect(micSize.height, 64);
+
+      final micMaterial = tester.widget<Material>(
+        find.descendant(
+          of: find.byKey(const Key('voice_command_button')),
+          matching: find.byType(Material),
+        ),
+      );
+      expect(
+        micMaterial.shape,
+        const CircleBorder(side: BorderSide(color: Colors.white, width: 3)),
+      );
     });
 
     testWidgets('tapping Door Contact card opens Door Logs screen',
@@ -172,6 +185,58 @@ void main() {
       expect(speechService.initializeCallCount, 0);
       expect(speechService.startListeningCallCount, 0);
       expect(find.byKey(const Key('voice_status_banner')), findsNothing);
+    });
+
+    testWidgets(
+        'theme mode menu switches between Light, Dark, and System and persists selection',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        HomeAppliancesApp(
+          initialTransport: transport,
+          initialNotifier: notifier,
+          initialSpeechService: _NoOpSpeechService(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.system,
+      );
+
+      await tester.tap(find.byKey(const Key('theme_mode_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('theme_mode_option_dark')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
+
+      await tester.tap(find.byKey(const Key('theme_mode_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('theme_mode_option_light')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.light,
+      );
+
+      await tester.tap(find.byKey(const Key('theme_mode_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('theme_mode_option_system')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.system,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('app_theme_mode'), 'system');
     });
   });
 }

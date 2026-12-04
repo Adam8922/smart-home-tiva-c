@@ -206,10 +206,15 @@ class _DoorLogsScreenState extends State<DoorLogsScreen> {
         final isNewest = index == 0;
         final isOpen = event.state == DoorState.open;
 
-        final badgeColor = isOpen ? const Color(0xFFE65100) : const Color(0xFF2E7D32);
-        final badgeBg = isOpen
-            ? const Color(0xFFFFE0B2).withAlpha((0.4 * 255).round())
-            : const Color(0xFFC8E6C9).withAlpha((0.4 * 255).round());
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final badgeColor = isOpen
+            ? (isDark ? const Color(0xFFFF7043) : const Color(0xFFE65100))
+            : (isDark ? const Color(0xFF66BB6A) : const Color(0xFF2E7D32));
+        final badgeBg = isDark
+            ? badgeColor.withValues(alpha: 0.18)
+            : (isOpen
+                ? const Color(0xFFFFE0B2).withAlpha((0.4 * 255).round())
+                : const Color(0xFFC8E6C9).withAlpha((0.4 * 255).round()));
         final badgeIcon = isOpen
             ? Icons.meeting_room_outlined
             : Icons.no_meeting_room_outlined;

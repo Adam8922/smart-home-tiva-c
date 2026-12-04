@@ -220,7 +220,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          // Row 2: 220V Lamp (PA2) & Power Plug (PA3)
+          // Row 2: Smart Lamp & Power Plug
           SizedBox(
             height: 164,
             child: Row(
@@ -230,8 +230,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                   child: _buildActuatorCard(
                     context: context,
                     cardKey: const Key('lamp_relay_card'),
-                    title: '220V Lamp',
-                    pinLabel: 'PA2',
+                    title: 'Room Lamp',
+                    subtitle: 'ON/OFF Switch',
                     icon: state.isLampOn
                         ? Icons.lightbulb
                         : Icons.lightbulb_outline,
@@ -249,7 +249,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                     context: context,
                     cardKey: const Key('plug_relay_card'),
                     title: 'Power Plug',
-                    pinLabel: 'PA3',
+                    subtitle: 'Wall outlet',
                     icon: Icons.power,
                     isOn: state.isPlugOn,
                     isInFlight: state.isPlugInFlight,
@@ -374,10 +374,11 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
 
   Widget _buildDoorCard(BuildContext context, ApplianceState state) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final doorBadgeColor = state.doorState == DoorState.open
-        ? AppTheme.doorOpenColor
+        ? (isDark ? const Color(0xFFFF7043) : AppTheme.doorOpenColor)
         : (state.doorState == DoorState.closed
-              ? AppTheme.doorClosedColor
+              ? (isDark ? const Color(0xFF66BB6A) : AppTheme.doorClosedColor)
               : theme.colorScheme.onSurfaceVariant);
 
     final doorBadgeText = state.doorState == DoorState.open
@@ -479,7 +480,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Reed sensor (PB2)',
+                      'Door sensor',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -501,7 +502,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     required BuildContext context,
     required Key cardKey,
     required String title,
-    required String pinLabel,
+    required String subtitle,
     required IconData icon,
     required bool isOn,
     required bool isInFlight,
@@ -525,10 +526,15 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
           )
         : AppTheme.cardDecoration(context);
 
-    final titleColor = isOn ? Colors.white : theme.colorScheme.onSurface;
-    final subColor = isOn ? Colors.white.withValues(alpha: 0.85) : mutedColor;
-    final iconColor = isOn ? Colors.white : mutedColor;
-    final stateColor = isOn ? Colors.white : mutedColor;
+    final activeForeground = isLight
+        ? Colors.white
+        : theme.colorScheme.onPrimary;
+    final titleColor = isOn ? activeForeground : theme.colorScheme.onSurface;
+    final subColor = isOn
+        ? activeForeground.withValues(alpha: 0.85)
+        : mutedColor;
+    final iconColor = isOn ? activeForeground : mutedColor;
+    final stateColor = isOn ? activeForeground : mutedColor;
 
     return Container(
       key: cardKey,
@@ -555,7 +561,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: isOn ? Colors.white : activeColor,
+                          color: isOn ? activeForeground : activeColor,
                         ),
                       ),
                   ],
@@ -575,10 +581,15 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          pinLabel,
-                          style: TextStyle(fontSize: 12, color: subColor),
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: subColor),
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           isOn ? 'ON' : 'OFF',
                           key: stateTextKey,

@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import '../state/appliance_state_notifier.dart';
 import '../storage/door_log_repository.dart';
 import '../transport/bluetooth_transport.dart';
@@ -16,6 +16,8 @@ class AppScope extends InheritedNotifier<ApplianceStateNotifier> {
   final SpeechToTextService? speechService;
   final bool isMockTransport;
   final ValueChanged<bool>? onToggleMockTransport;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
 
   const AppScope({
     super.key,
@@ -25,6 +27,8 @@ class AppScope extends InheritedNotifier<ApplianceStateNotifier> {
     this.speechService,
     required this.isMockTransport,
     this.onToggleMockTransport,
+    this.themeMode = ThemeMode.system,
+    this.onThemeModeChanged,
     required super.child,
   }) : super(notifier: notifier);
 
