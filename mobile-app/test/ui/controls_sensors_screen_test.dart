@@ -369,5 +369,28 @@ void main() {
       expect(find.byKey(const Key('plug_relay_card')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+        'SmartHomeHeader renders and sits built onto upper Temp and Door cards',
+        (tester) async {
+      await connectWithState(temp: 24.0, limit: 30, lamp: false, plug: false);
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      final headerFinder = find.byKey(const Key('smart_home_header'));
+      expect(headerFinder, findsOneWidget);
+      expect(find.text('Welcome Home'), findsOneWidget);
+      expect(find.text('My Smart Home'), findsOneWidget);
+
+      final headerRect = tester.getRect(headerFinder);
+      final tempRect = tester.getRect(find.byKey(const Key('temperature_card')));
+      final doorRect = tester.getRect(find.byKey(const Key('door_status_card')));
+
+      // Header base tucks slightly behind the top edge of both upper cards
+      expect(headerRect.top, lessThan(tempRect.top));
+      expect(headerRect.bottom, greaterThan(tempRect.top));
+      expect(headerRect.bottom, greaterThan(doorRect.top));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
