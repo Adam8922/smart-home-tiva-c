@@ -189,6 +189,12 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     ApplianceStateNotifier notifier,
     ApplianceState state,
   ) {
+    final canCloseAll =
+        state.canControl &&
+        (state.isLampOn || state.isPlugOn) &&
+        !state.isLampInFlight &&
+        !state.isPlugInFlight;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
@@ -198,7 +204,12 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
           // upper buttons (Room Temp & Door Contact)
           Stack(
             children: [
-              SmartHomeHeader(isAlarmActive: state.isAlarmActive),
+              SmartHomeHeader(
+                isAlarmActive: state.isAlarmActive,
+                canControl: state.canControl,
+                canCloseAll: canCloseAll,
+                onCloseAll: () => notifier.closeAll(),
+              ),
               Padding(
                 padding: const EdgeInsets.only(
                   top: SmartHomeHeader.headerHeight - 16,

@@ -9,15 +9,25 @@ import 'app_theme.dart';
 /// top of the upper dashboard cards (Room Temp & Door Contact).
 class SmartHomeHeader extends StatelessWidget {
   final bool isAlarmActive;
+  final bool canControl;
+  final bool canCloseAll;
+  final VoidCallback? onCloseAll;
 
-  const SmartHomeHeader({super.key, this.isAlarmActive = false});
+  const SmartHomeHeader({
+    super.key,
+    this.isAlarmActive = false,
+    this.canControl = false,
+    this.canCloseAll = false,
+    this.onCloseAll,
+  });
 
-  static const double headerHeight = 176;
+  static const double headerHeight = 200;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
+    final isCloseAllEnabled = canControl && canCloseAll && onCloseAll != null;
 
     return SizedBox(
       key: const Key('smart_home_header'),
@@ -29,10 +39,10 @@ class SmartHomeHeader extends StatelessWidget {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Greeting & DEVICES label aligned over the left (Room Temp) card
+              // Greeting, Close All action & DEVICES label aligned over the left (Room Temp) card
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 4, top: 16, bottom: 24),
+                  padding: const EdgeInsets.only(left: 4, top: 14, bottom: 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -61,6 +71,45 @@ class SmartHomeHeader extends StatelessWidget {
                               letterSpacing: -0.3,
                               height: 1.15,
                               color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton.tonal(
+                            key: const Key('close_all_button'),
+                            onPressed: isCloseAllEnabled ? onCloseAll : null,
+                            style: FilledButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isNarrow ? 10 : 12,
+                                vertical: 6,
+                              ),
+                              minimumSize: const Size(0, 30),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: theme.colorScheme.primary
+                                  .withValues(alpha: isLight ? 0.12 : 0.22),
+                              foregroundColor: isLight
+                                  ? AppTheme.primarySeed
+                                  : theme.colorScheme.primary,
+                              disabledBackgroundColor: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.06),
+                              disabledForegroundColor: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.38),
+                              textStyle: TextStyle(
+                                fontSize: isNarrow ? 11.5 : 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.power_settings_new, size: 14),
+                                  SizedBox(width: 5),
+                                  Text('Close All'),
+                                ],
+                              ),
                             ),
                           ),
                         ],

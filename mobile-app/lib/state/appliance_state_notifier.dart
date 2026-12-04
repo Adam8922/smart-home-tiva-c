@@ -181,6 +181,73 @@ class ApplianceStateNotifier extends ChangeNotifier {
     return _enqueue(cmd);
   }
 
+  /// Turns off any active (or effectively pending-on) Lamp and Plug relays
+  /// sequentially via the serialized FIFO command queue.
+  ///
+  /// Skips relays already effectively off, returns `true` immediately when
+  /// connected and both relays are already off, locks targeted relays upfront,
+  /// and preserves any failure message across the multi-command sequence.
+  Future<bool> closeAll() async {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return false;
+    }
+
+    var effectiveLampOn = _state.isLampOn;
+    var effectivePlugOn = _state.isPlugOn;
+
+    void applyPendingRelay(_QueuedCommand cmd) {
+      if (cmd is _LampCommand) {
+        effectiveLampOn = cmd.turnOn;
+      } else if (cmd is _PlugCommand) {
+        effectivePlugOn = cmd.turnOn;
+      }
+    }
+
+    if (_activeCommand != null) {
+      applyPendingRelay(_activeCommand!);
+    }
+    for (final queued in _commandQueue) {
+      applyPendingRelay(queued);
+    }
+
+    if (!effectiveLampOn && !effectivePlugOn) {
+      clearErrorMessage();
+      return true;
+    }
+
+    final commands = <_QueuedCommand>[
+      if (effectiveLampOn) _LampCommand(false, clearErrorOnStart: false),
+      if (effectivePlugOn) _PlugCommand(false, clearErrorOnStart: false),
+    ];
+
+    // Lock all targeted relays upfront so users cannot tap a queued relay card
+    // mid-sequence, and clear stale errors before starting the sequence.
+    _updateState(
+      _state.copyWith(
+        isLampInFlight: effectiveLampOn ? true : _state.isLampInFlight,
+        isPlugInFlight: effectivePlugOn ? true : _state.isPlugInFlight,
+        clearError: true,
+      ),
+    );
+
+    final futures = _enqueueAll(commands);
+    final results = await Future.wait(futures);
+    final allSucceeded = results.every((ok) => ok);
+
+    if (!allSucceeded) {
+      final failures = <String>{
+        for (final cmd in commands)
+          if (cmd.failureReason != null) cmd.failureReason!,
+      };
+      if (failures.isNotEmpty) {
+        _setError(failures.join('; '));
+      }
+    }
+
+    return allSucceeded;
+  }
+
   /// Enqueues a manual state synchronization request (`STATUS?`).
   Future<bool> syncStatus() {
     if (!_state.connectionStatus.isConnected) {
@@ -211,6 +278,13 @@ class ApplianceStateNotifier extends ChangeNotifier {
     _commandQueue.add(cmd);
     _processNextCommand();
     return cmd.completer.future;
+  }
+
+  List<Future<bool>> _enqueueAll(List<_QueuedCommand> cmds) {
+    _commandQueue.addAll(cmds);
+    final futures = cmds.map((c) => c.completer.future).toList(growable: false);
+    _processNextCommand();
+    return futures;
   }
 
   Future<void> _processNextCommand() async {
@@ -370,8 +444,10 @@ class ApplianceStateNotifier extends ChangeNotifier {
       _commandTimeoutTimer = null;
       _activeCommand = null;
 
+      final reason = 'Command timed out: ${cmd.wireCommand}';
+      cmd.failureReason = reason;
       cmd.applyRollback(this);
-      _setError('Command timed out: ${cmd.wireCommand}');
+      _setError(reason);
       if (!cmd.completer.isCompleted) {
         cmd.completer.complete(false);
       }
@@ -386,6 +462,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
       _commandTimeoutTimer = null;
       _activeCommand = null;
 
+      cmd.failureReason = reason;
       cmd.applyRollback(this);
       _setError(reason);
       if (!cmd.completer.isCompleted) {
@@ -400,9 +477,13 @@ class ApplianceStateNotifier extends ChangeNotifier {
     _commandTimeoutTimer?.cancel();
     _commandTimeoutTimer = null;
 
+    var abortedAny = false;
+
     if (_activeCommand != null) {
+      abortedAny = true;
       final active = _activeCommand!;
       _activeCommand = null;
+      active.failureReason = reason;
       active.applyRollback(this);
       if (!active.completer.isCompleted) {
         active.completer.complete(false);
@@ -410,11 +491,17 @@ class ApplianceStateNotifier extends ChangeNotifier {
     }
 
     while (_commandQueue.isNotEmpty) {
+      abortedAny = true;
       final queued = _commandQueue.removeAt(0);
+      queued.failureReason = reason;
       queued.applyRollback(this);
       if (!queued.completer.isCompleted) {
         queued.completer.complete(false);
       }
+    }
+
+    if (abortedAny) {
+      _setError(reason);
     }
   }
 
@@ -480,6 +567,10 @@ class ApplianceStateNotifier extends ChangeNotifier {
 
 abstract class _QueuedCommand {
   final Completer<bool> completer = Completer<bool>();
+  final bool clearErrorOnStart;
+  String? failureReason;
+
+  _QueuedCommand({this.clearErrorOnStart = true});
 
   String get wireCommand;
   bool matchesAck(CommandAck ack);
@@ -490,7 +581,7 @@ abstract class _QueuedCommand {
 
 class _LampCommand extends _QueuedCommand {
   final bool turnOn;
-  _LampCommand(this.turnOn);
+  _LampCommand(this.turnOn, {super.clearErrorOnStart});
 
   @override
   String get wireCommand => ProtocolCommands.setLamp(turnOn);
@@ -502,7 +593,10 @@ class _LampCommand extends _QueuedCommand {
   @override
   void applyInFlight(ApplianceStateNotifier notifier) {
     notifier._updateState(
-      notifier.state.copyWith(isLampInFlight: true, clearError: true),
+      notifier.state.copyWith(
+        isLampInFlight: true,
+        clearError: clearErrorOnStart,
+      ),
     );
   }
 
@@ -521,7 +615,7 @@ class _LampCommand extends _QueuedCommand {
 
 class _PlugCommand extends _QueuedCommand {
   final bool turnOn;
-  _PlugCommand(this.turnOn);
+  _PlugCommand(this.turnOn, {super.clearErrorOnStart});
 
   @override
   String get wireCommand => ProtocolCommands.setPlug(turnOn);
@@ -533,7 +627,10 @@ class _PlugCommand extends _QueuedCommand {
   @override
   void applyInFlight(ApplianceStateNotifier notifier) {
     notifier._updateState(
-      notifier.state.copyWith(isPlugInFlight: true, clearError: true),
+      notifier.state.copyWith(
+        isPlugInFlight: true,
+        clearError: clearErrorOnStart,
+      ),
     );
   }
 

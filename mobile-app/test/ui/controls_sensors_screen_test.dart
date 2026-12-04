@@ -115,9 +115,9 @@ void main() {
       expect(find.text('DEVICES'), findsOneWidget);
       expect(find.text('26.8 °C'), findsOneWidget);
       expect(find.text('CLOSED'), findsOneWidget);
-      expect(find.text('Smart Lamp'), findsOneWidget);
+      expect(find.text('Room Lamp'), findsOneWidget);
       expect(find.text('220V Lamp'), findsNothing);
-      expect(find.text('Room light'), findsOneWidget);
+      expect(find.text('ON/OFF Switch'), findsOneWidget);
       expect(find.text('Wall outlet'), findsOneWidget);
       expect(find.text('Door sensor'), findsOneWidget);
       expect(find.text('PA2'), findsNothing);
@@ -373,6 +373,13 @@ void main() {
       expect(find.byKey(const Key('door_status_card')), findsOneWidget);
       expect(find.byKey(const Key('lamp_relay_card')), findsOneWidget);
       expect(find.byKey(const Key('plug_relay_card')), findsOneWidget);
+      expect(find.byKey(const Key('close_all_button')), findsOneWidget);
+
+      final headerRect = tester.getRect(find.byKey(const Key('smart_home_header')));
+      final tempRect = tester.getRect(find.byKey(const Key('temperature_card')));
+      final doorRect = tester.getRect(find.byKey(const Key('door_status_card')));
+      expect(headerRect.bottom, greaterThan(tempRect.top));
+      expect(headerRect.bottom, greaterThan(doorRect.top));
       expect(tester.takeException(), isNull);
     });
 
@@ -386,7 +393,13 @@ void main() {
       final headerFinder = find.byKey(const Key('smart_home_header'));
       expect(headerFinder, findsOneWidget);
       expect(find.text('Welcome Home'), findsOneWidget);
-      expect(find.text('My Smart Home'), findsOneWidget);
+      expect(find.text('Team 27 \'s Smart Home'), findsOneWidget);
+
+      final titleRect = tester.getRect(find.text('Team 27 \'s Smart Home'));
+      final closeAllRect = tester.getRect(find.byKey(const Key('close_all_button')));
+      final devicesRect = tester.getRect(find.text('DEVICES'));
+      expect(closeAllRect.top, greaterThanOrEqualTo(titleRect.bottom));
+      expect(devicesRect.top, greaterThanOrEqualTo(closeAllRect.bottom));
 
       final headerRect = tester.getRect(headerFinder);
       final tempRect = tester.getRect(find.byKey(const Key('temperature_card')));
@@ -397,6 +410,130 @@ void main() {
       expect(headerRect.bottom, greaterThan(tempRect.top));
       expect(headerRect.bottom, greaterThan(doorRect.top));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Close All button gating reflects connection, relay states, and in-flight flags',
+        (tester) async {
+      // Disconnected: disabled
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      FilledButton closeAllBtn() =>
+          tester.widget<FilledButton>(find.byKey(const Key('close_all_button')));
+
+      expect(closeAllBtn().onPressed, isNull);
+
+      // Connected, both OFF: disabled
+      await connectWithState(lamp: false, plug: false);
+      await tester.pumpAndSettle();
+      expect(closeAllBtn().onPressed, isNull);
+
+      // Connected, Lamp ON, Plug OFF: enabled
+      transport.emitIncomingLine('LAMP:1');
+      await tester.pumpAndSettle();
+      expect(closeAllBtn().onPressed, isNotNull);
+
+      // While Lamp is in flight, Close All is disabled
+      transport.autoAck = false;
+      await tester.tap(find.byKey(const Key('lamp_relay_card')));
+      await tester.pump();
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(closeAllBtn().onPressed, isNull);
+
+      transport.emitIncomingLine('ACK:LAMP:1');
+      await tester.pumpAndSettle();
+
+      // Lamp OFF, Plug ON: enabled
+      transport.emitIncomingLine('LAMP:0');
+      transport.emitIncomingLine('PLUG:1');
+      await tester.pumpAndSettle();
+      expect(closeAllBtn().onPressed, isNotNull);
+
+      // While Plug is in flight, Close All is disabled
+      await tester.tap(find.byKey(const Key('plug_relay_card')));
+      await tester.pump();
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(closeAllBtn().onPressed, isNull);
+
+      transport.emitIncomingLine('ACK:PLUG:0');
+      await tester.pumpAndSettle();
+      expect(closeAllBtn().onPressed, isNull);
+    });
+
+    testWidgets(
+        'tapping Close All locks both relays upfront, dispatches sequentially, and ignores mid-sequence card taps',
+        (tester) async {
+      await connectWithState(lamp: true, plug: true);
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      transport.autoAck = false;
+      transport.clearSentLines();
+
+      await tester.tap(find.byKey(const Key('close_all_button')));
+      await tester.pump();
+
+      // Both spinners appear upfront and only LAMP:0 has been sent
+      expect(find.byKey(const Key('lamp_in_flight_spinner')), findsOneWidget);
+      expect(find.byKey(const Key('plug_in_flight_spinner')), findsOneWidget);
+      expect(transport.sentLines, ['LAMP:0']);
+
+      // Mid-sequence tap on Plug card is ignored while Plug is locked
+      await tester.tap(find.byKey(const Key('plug_relay_card')));
+      await tester.pump();
+      expect(transport.sentLines, ['LAMP:0']);
+
+      // ACK LAMP:0 -> Lamp turns OFF, PLUG:0 dispatches
+      transport.emitIncomingLine('ACK:LAMP:0');
+      await tester.pump();
+
+      expect(notifier.state.isLampOn, isFalse);
+      expect(find.byKey(const Key('lamp_in_flight_spinner')), findsNothing);
+      expect(find.byKey(const Key('plug_in_flight_spinner')), findsOneWidget);
+      expect(transport.sentLines, ['LAMP:0', 'PLUG:0']);
+
+      // ACK PLUG:0 -> Plug turns OFF, Close All becomes disabled
+      transport.emitIncomingLine('ACK:PLUG:0');
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(find.byKey(const Key('plug_in_flight_spinner')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('close_all_button')))
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets(
+        'Close All partial failure updates ACKed relay and preserves timeout error banner',
+        (tester) async {
+      await connectWithState(lamp: true, plug: true);
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      transport.autoAck = false;
+      transport.clearSentLines();
+
+      await tester.tap(find.byKey(const Key('close_all_button')));
+      await tester.pump();
+      expect(transport.sentLines, ['LAMP:0']);
+
+      // Advance past commandTimeout (100ms) so LAMP:0 times out and PLUG:0 dispatches
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(transport.sentLines, ['LAMP:0', 'PLUG:0']);
+
+      // ACK PLUG:0 -> Plug turns OFF, Lamp stays ON, LAMP:0 error banner preserved
+      transport.emitIncomingLine('ACK:PLUG:0');
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(find.byKey(const Key('dashboard_error_banner')), findsOneWidget);
+      expect(find.text('Command timed out: LAMP:0'), findsOneWidget);
     });
   });
 }

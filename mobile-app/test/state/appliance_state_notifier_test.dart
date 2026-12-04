@@ -471,7 +471,18 @@ void main() {
       expect(notifier.state.isLampInFlight, isFalse);
       expect(notifier.state.isPlugInFlight, isFalse);
       expect(notifier.state.isLimitInFlight, isFalse);
+      expect(notifier.state.errorMessage, 'Disconnected from device.');
       expect(notifier.queueLength, 0);
+    });
+
+    test('clean idle disconnect leaves errorMessage null', () async {
+      expect(notifier.queueLength, 0);
+      expect(notifier.state.errorMessage, isNull);
+
+      await notifier.disconnect();
+
+      expect(notifier.state.connectionStatus, ConnectionStatus.disconnected);
+      expect(notifier.state.errorMessage, isNull);
     });
 
     test('transport stream closure marks disconnected and resets flags', () async {
@@ -484,6 +495,16 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(notifier.state.connectionStatus, ConnectionStatus.disconnected);
       expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.errorMessage, 'Transport closed');
+    });
+
+    test('idle transport stream closure does not set abort errorMessage', () async {
+      await transport.disconnect();
+      await transport.dispose();
+
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(notifier.state.connectionStatus, ConnectionStatus.disconnected);
+      expect(notifier.state.errorMessage, isNull);
     });
   });
 
@@ -627,6 +648,246 @@ void main() {
       expect(notifier.state.temperature, 29.8);
       expect(notifier.state.temperatureLimit, 40);
       expect(notifier.state.isAlarmActive, isTrue);
+    });
+  });
+
+  group('ApplianceStateNotifier - Close All Command Sequencing', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    Future<void> connectWithRelays({
+      required bool lampOn,
+      required bool plugOn,
+    }) async {
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:${lampOn ? 1 : 0}',
+        'PLUG:${plugOn ? 1 : 0}',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+    }
+
+    setUp(() {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 50),
+        syncTimeout: const Duration(milliseconds: 50),
+      );
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('closeAll rejects when disconnected with clear error', () async {
+      final result = await notifier.closeAll();
+
+      expect(result, isFalse);
+      expect(notifier.state.errorMessage, 'Cannot send command: not connected.');
+      expect(transport.sentLines, isEmpty);
+    });
+
+    test('closeAll returns true without sending commands when both relays are already Off', () async {
+      await connectWithRelays(lampOn: false, plugOn: false);
+      await notifier.setLimit(10); // Seed a prior validation error
+      expect(notifier.state.errorMessage, isNotNull);
+
+      final result = await notifier.closeAll();
+
+      expect(result, isTrue);
+      expect(transport.sentLines, isEmpty);
+      expect(notifier.state.errorMessage, isNull);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+    });
+
+    test('closeAll skips Plug when only Lamp is On', () async {
+      await connectWithRelays(lampOn: true, plugOn: false);
+
+      final future = notifier.closeAll();
+
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(transport.sentLines, ['LAMP:0']);
+
+      transport.emitIncomingLine('ACK:LAMP:0');
+      final result = await future;
+
+      expect(result, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(transport.sentLines, ['LAMP:0']);
+    });
+
+    test('closeAll skips Lamp when only Plug is On', () async {
+      await connectWithRelays(lampOn: false, plugOn: true);
+
+      final future = notifier.closeAll();
+
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(transport.sentLines, ['PLUG:0']);
+
+      transport.emitIncomingLine('ACK:PLUG:0');
+      final result = await future;
+
+      expect(result, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(transport.sentLines, ['PLUG:0']);
+    });
+
+    test('closeAll locks both relays upfront and sends LAMP:0 then PLUG:0 sequentially', () async {
+      await connectWithRelays(lampOn: true, plugOn: true);
+
+      final future = notifier.closeAll();
+
+      // Both relays are locked immediately, only LAMP:0 sent so far
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(notifier.queueLength, 2);
+      expect(transport.sentLines, ['LAMP:0']);
+
+      // ACK Lamp -> Lamp turns off, Plug remains locked and PLUG:0 dispatches
+      transport.emitIncomingLine('ACK:LAMP:0');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(transport.sentLines, ['LAMP:0', 'PLUG:0']);
+
+      // ACK Plug -> Plug turns off, closeAll resolves true
+      transport.emitIncomingLine('ACK:PLUG:0');
+      final result = await future;
+
+      expect(result, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.queueLength, 0);
+    });
+
+    test('closeAll inspects active setLamp(true) ahead of it and enqueues LAMP:0', () async {
+      await connectWithRelays(lampOn: false, plugOn: false);
+
+      final lampOnFuture = notifier.setLamp(true);
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+
+      final closeAllFuture = notifier.closeAll();
+      expect(notifier.queueLength, 2);
+      expect(transport.sentLines, ['LAMP:1']);
+
+      transport.emitIncomingLine('ACK:LAMP:1');
+      expect(await lampOnFuture, isTrue);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(transport.sentLines, ['LAMP:1', 'LAMP:0']);
+
+      transport.emitIncomingLine('ACK:LAMP:0');
+      expect(await closeAllFuture, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+    });
+
+    test('closeAll skips relay already turning Off in active command', () async {
+      await connectWithRelays(lampOn: true, plugOn: false);
+
+      final lampOffFuture = notifier.setLamp(false);
+      expect(transport.sentLines, ['LAMP:0']);
+
+      final closeResult = await notifier.closeAll();
+      expect(closeResult, isTrue);
+      expect(transport.sentLines, ['LAMP:0']);
+
+      transport.emitIncomingLine('ACK:LAMP:0');
+      expect(await lampOffFuture, isTrue);
+    });
+
+    test('closeAll partial failure: LAMP:0 timeout preserved when PLUG:0 ACKs', () async {
+      await connectWithRelays(lampOn: true, plugOn: true);
+
+      final future = notifier.closeAll();
+      expect(transport.sentLines, ['LAMP:0']);
+
+      // Wait for LAMP:0 to time out (50ms)
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugInFlight, isTrue);
+      expect(notifier.state.errorMessage, 'Command timed out: LAMP:0');
+      expect(transport.sentLines, ['LAMP:0', 'PLUG:0']);
+
+      // Now ACK PLUG:0 -> errorMessage from LAMP:0 must NOT be erased
+      transport.emitIncomingLine('ACK:PLUG:0');
+      final result = await future;
+
+      expect(result, isFalse);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.errorMessage, 'Command timed out: LAMP:0');
+    });
+
+    test('closeAll partial failure: LAMP:0 ACKs and PLUG:0 times out', () async {
+      await connectWithRelays(lampOn: true, plugOn: true);
+
+      final future = notifier.closeAll();
+      transport.emitIncomingLine('ACK:LAMP:0');
+
+      final result = await future;
+
+      expect(result, isFalse);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isTrue);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.errorMessage, 'Command timed out: PLUG:0');
+    });
+
+    test('closeAll double timeout preserves both failure messages', () async {
+      await connectWithRelays(lampOn: true, plugOn: true);
+
+      final future = notifier.closeAll();
+      final result = await future;
+
+      expect(result, isFalse);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isTrue);
+      expect(notifier.state.errorMessage, contains('Command timed out: LAMP:0'));
+      expect(notifier.state.errorMessage, contains('Command timed out: PLUG:0'));
+    });
+
+    test('closeAll aborted by disconnect surfaces disconnect reason and unlocks both relays', () async {
+      await connectWithRelays(lampOn: true, plugOn: true);
+
+      final future = notifier.closeAll();
+      expect(notifier.state.isLampInFlight, isTrue);
+      expect(notifier.state.isPlugInFlight, isTrue);
+
+      await notifier.disconnect();
+      final result = await future;
+
+      expect(result, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.state.errorMessage, 'Disconnected from device.');
     });
   });
 }
