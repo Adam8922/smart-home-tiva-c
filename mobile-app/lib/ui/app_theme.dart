@@ -25,6 +25,9 @@ class AppTheme {
   static const Color lightPrimaryInk = Color(0xFF1A1D1F);
   static const Color lightSecondaryInk = Color(0xFF8E929B);
 
+  static const Color darkScaffoldBackground = Color(0xFF0E1116);
+  static const Color darkSurface = Color(0xFF1C2128);
+
   /// Soft diffused shadow for light-mode elevated cards.
   static List<BoxShadow> get softCardShadow => [
         BoxShadow(
@@ -34,8 +37,17 @@ class AppTheme {
         ),
       ];
 
+  /// Subtle elevation shadow for dark-mode cards.
+  static List<BoxShadow> get darkCardShadow => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.35),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ];
+
   /// Reusable soft-shadowed white card decoration for light-mode surfaces,
-  /// falling back to the active theme's surface color in dark mode.
+  /// and elevated dark surface with a subtle border in dark mode.
   static BoxDecoration cardDecoration(
     BuildContext context, {
     Border? border,
@@ -44,10 +56,14 @@ class AppTheme {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
     return BoxDecoration(
-      color: isLight ? lightSurface : theme.colorScheme.surface,
+      color: isLight ? lightSurface : darkSurface,
       borderRadius: BorderRadius.circular(borderRadius),
-      border: border,
-      boxShadow: isLight ? softCardShadow : null,
+      border:
+          border ??
+          (isLight
+              ? null
+              : Border.all(color: Colors.white.withValues(alpha: 0.10))),
+      boxShadow: isLight ? softCardShadow : darkCardShadow,
     );
   }
 
@@ -162,20 +178,26 @@ class AppTheme {
 
   /// Dark theme definition.
   static ThemeData get darkTheme {
-    final colorScheme = ColorScheme.fromSeed(
+    final baseScheme = ColorScheme.fromSeed(
       seedColor: primarySeed,
       brightness: Brightness.dark,
+    );
+    final colorScheme = baseScheme.copyWith(
+      surface: darkSurface,
+      surfaceContainerHighest: const Color(0xFF262C36),
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: const Color(0xFF121416),
+      scaffoldBackgroundColor: darkScaffoldBackground,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
-        backgroundColor: colorScheme.surface,
+        scrolledUnderElevation: 0,
+        backgroundColor: darkScaffoldBackground,
         foregroundColor: colorScheme.onSurface,
+        surfaceTintColor: Colors.transparent,
         titleTextStyle: const TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w600,
@@ -183,10 +205,13 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        elevation: 1.5,
+        color: darkSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
         ),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(

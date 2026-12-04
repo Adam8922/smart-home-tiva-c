@@ -79,18 +79,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final appScope = AppScope.maybeOf(context);
     final notifier = appScope?.notifier;
+    final themeMode = appScope?.themeMode ?? ThemeMode.system;
+    final onThemeModeChanged = appScope?.onThemeModeChanged;
 
     if (notifier != null) {
       return AnimatedBuilder(
         animation: notifier,
-        builder: (context, _) => _buildScaffold(context, notifier.state),
+        builder: (context, _) => _buildScaffold(
+          context,
+          notifier.state,
+          themeMode: themeMode,
+          onThemeModeChanged: onThemeModeChanged,
+        ),
       );
     }
 
-    return _buildScaffold(context, null);
+    return _buildScaffold(
+      context,
+      null,
+      themeMode: themeMode,
+      onThemeModeChanged: onThemeModeChanged,
+    );
   }
 
-  Widget _buildScaffold(BuildContext context, ApplianceState? state) {
+  Widget _buildScaffold(
+    BuildContext context,
+    ApplianceState? state, {
+    required ThemeMode themeMode,
+    required ValueChanged<ThemeMode>? onThemeModeChanged,
+  }) {
     return Scaffold(
       key: const Key('home_screen'),
       appBar: AppBar(
@@ -107,6 +124,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ),
         actions: [
+          _buildThemeModeButton(context, themeMode, onThemeModeChanged),
           if (state != null)
             _buildAppBarStatusBadge(context, state.connectionStatus)
           else
@@ -140,39 +158,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     VoiceCommandState voiceState, {
     required bool enabled,
   }) {
-    final theme = Theme.of(context);
-    final isLight = theme.brightness == Brightness.light;
-    final surfaceColor = isLight
-        ? AppTheme.lightSurface
-        : theme.colorScheme.surface;
-    final borderColor = isLight
-        ? const Color(0xFFECEEF2)
-        : theme.dividerColor.withValues(alpha: 0.2);
     final banner = _buildVoiceStatusBanner(context, voiceState);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        border: Border(top: BorderSide(color: borderColor)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ?banner,
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Center(
-                child: _buildVoiceCommandButton(
-                  context,
-                  voiceState,
-                  enabled: enabled,
-                ),
+    return SafeArea(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ?banner,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Center(
+              child: _buildVoiceCommandButton(
+                context,
+                voiceState,
+                enabled: enabled,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -223,10 +227,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     return Container(
       key: const Key('voice_status_banner'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: backgroundColor,
+      margin: const EdgeInsets.fromLTRB(24, 4, 24, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: foregroundColor.withValues(alpha: 0.2)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, size: 18, color: foregroundColor),
@@ -297,7 +313,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         message: tooltip,
         child: Material(
           color: backgroundColor,
-          shape: const CircleBorder(),
+          shape: const CircleBorder(
+            side: BorderSide(color: Colors.white, width: 3),
+          ),
           elevation: enabled ? 4 : 0,
           shadowColor: backgroundColor.withValues(alpha: 0.35),
           child: InkWell(
@@ -308,6 +326,89 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             child: Center(child: Icon(icon, color: foregroundColor, size: 30)),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildThemeModeButton(
+    BuildContext context,
+    ThemeMode currentMode,
+    ValueChanged<ThemeMode>? onChanged,
+  ) {
+    final theme = Theme.of(context);
+    final icon = switch (currentMode) {
+      ThemeMode.light => Icons.light_mode,
+      ThemeMode.dark => Icons.dark_mode,
+      ThemeMode.system => Icons.brightness_auto,
+    };
+    final modeLabel = switch (currentMode) {
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.system => 'System',
+    };
+
+    return PopupMenuButton<ThemeMode>(
+      key: const Key('theme_mode_button'),
+      tooltip: 'Theme: $modeLabel',
+      initialValue: currentMode,
+      onSelected: onChanged,
+      icon: Icon(icon, color: theme.colorScheme.onSurfaceVariant),
+      itemBuilder: (context) => [
+        _buildThemeMenuItem(
+          context,
+          mode: ThemeMode.light,
+          currentMode: currentMode,
+          icon: Icons.light_mode,
+          label: 'Light',
+        ),
+        _buildThemeMenuItem(
+          context,
+          mode: ThemeMode.dark,
+          currentMode: currentMode,
+          icon: Icons.dark_mode,
+          label: 'Dark',
+        ),
+        _buildThemeMenuItem(
+          context,
+          mode: ThemeMode.system,
+          currentMode: currentMode,
+          icon: Icons.brightness_auto,
+          label: 'System',
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<ThemeMode> _buildThemeMenuItem(
+    BuildContext context, {
+    required ThemeMode mode,
+    required ThemeMode currentMode,
+    required IconData icon,
+    required String label,
+  }) {
+    final isSelected = mode == currentMode;
+    final color = isSelected
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurface;
+
+    return PopupMenuItem<ThemeMode>(
+      key: Key('theme_mode_option_${mode.name}'),
+      value: mode,
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
+          if (isSelected) Icon(Icons.check, size: 18, color: color),
+        ],
       ),
     );
   }
