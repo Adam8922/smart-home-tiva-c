@@ -9,6 +9,8 @@ class MockBluetoothTransport implements BluetoothTransport {
   final List<String> _rawSentLines = [];
 
   bool _isConnected = false;
+  bool _isEmitting = false;
+  final List<String> _pendingIncoming = [];
   Timer? _periodicTimer;
 
   /// Whether outbound control commands automatically trigger corresponding ACKs.
@@ -95,8 +97,22 @@ class MockBluetoothTransport implements BluetoothTransport {
 
   /// Manually injects a sanitized line into the [incomingLines] stream.
   void emitIncomingLine(String line) {
-    if (!_incomingController.isClosed) {
-      _incomingController.add(line.replaceAll(RegExp(r'\r?\n$'), ''));
+    if (_incomingController.isClosed) return;
+    final sanitized = line.replaceAll(RegExp(r'\r?\n$'), '');
+    if (_isEmitting) {
+      _pendingIncoming.add(sanitized);
+      return;
+    }
+
+    _isEmitting = true;
+    try {
+      _incomingController.add(sanitized);
+      while (_pendingIncoming.isNotEmpty && !_incomingController.isClosed) {
+        final next = _pendingIncoming.removeAt(0);
+        _incomingController.add(next);
+      }
+    } finally {
+      _isEmitting = false;
     }
   }
 

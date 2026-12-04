@@ -82,6 +82,49 @@ final class TemperatureThresholdIntent extends VoiceIntent {
   String toString() => 'TemperatureThresholdIntent(celsius: $celsius)';
 }
 
+/// Intent to turn off all active smart home relays (lamp and plug).
+final class CloseAllIntent extends VoiceIntent {
+  const CloseAllIntent();
+
+  @override
+  String get displayLabel => 'closing all devices';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloseAllIntent && runtimeType == other.runtimeType);
+
+  @override
+  int get hashCode => (CloseAllIntent).hashCode;
+
+  @override
+  String toString() => 'CloseAllIntent()';
+}
+
+/// Intent to enable (arm) or disable (disarm) smart home security mode.
+final class SecurityModeIntent extends VoiceIntent {
+  final bool enable;
+
+  const SecurityModeIntent({required this.enable});
+
+  @override
+  String get displayLabel =>
+      enable ? 'enabling security mode' : 'disabling security mode';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SecurityModeIntent &&
+          runtimeType == other.runtimeType &&
+          enable == other.enable;
+
+  @override
+  int get hashCode => enable.hashCode;
+
+  @override
+  String toString() => 'SecurityModeIntent(enable: $enable)';
+}
+
 /// Returned when a parsed temperature threshold is outside [15°C, 50°C].
 final class OutOfRange extends VoiceParseResult {
   final String message;
@@ -129,11 +172,24 @@ class VoiceIntentParser {
   static final RegExp _tempPattern = RegExp(
     r'\b(?:temp|temperature|threshold)\b',
   );
+  static final RegExp _closeAllPattern = RegExp(
+    r'\b(?:close\s+all|turn\s+off\s+all|switch\s+off\s+all|turn\s+off\s+everything|close\s+everything)\b',
+  );
+  static final RegExp _securityPattern = RegExp(r'\bsecurity(?:\s+mode)?\b');
   static final RegExp _onActionPattern = RegExp(
     r'\b(?:open|turn\s+on|switch\s+on)\b',
   );
   static final RegExp _offActionPattern = RegExp(
     r'\b(?:close|turn\s+off|switch\s+off)\b',
+  );
+  static final RegExp _closeAllConflictingOnPattern = RegExp(
+    r'\b(?:on|open|turn\s+on|switch\s+on|enable|arm)\b',
+  );
+  static final RegExp _securityEnableOnlyPattern = RegExp(
+    r'\b(?:enable|arm)\b',
+  );
+  static final RegExp _securityDisableOnlyPattern = RegExp(
+    r'\b(?:disable|disarm)\b',
   );
   static final RegExp _onWordPattern = RegExp(r'\bon\b');
   static final RegExp _offWordPattern = RegExp(r'\boff\b');
@@ -159,24 +215,43 @@ class VoiceIntentParser {
     final hasLamp = _lampPattern.hasMatch(normalized);
     final hasPlug = _plugPattern.hasMatch(normalized);
     final hasTemp = _tempPattern.hasMatch(normalized);
+    final hasCloseAll = _closeAllPattern.hasMatch(normalized);
+    final hasSecurity = _securityPattern.hasMatch(normalized);
 
-    final matchedTargets = (hasLamp ? 1 : 0) + (hasPlug ? 1 : 0) + (hasTemp ? 1 : 0);
+    final matchedTargets =
+        (hasLamp ? 1 : 0) +
+        (hasPlug ? 1 : 0) +
+        (hasTemp ? 1 : 0) +
+        (hasCloseAll ? 1 : 0) +
+        (hasSecurity ? 1 : 0);
     if (matchedTargets != 1) {
       return const Unrecognized();
+    }
+
+    if (hasCloseAll) {
+      if (_closeAllConflictingOnPattern.hasMatch(normalized)) {
+        return const Unrecognized();
+      }
+      return const CloseAllIntent();
+    }
+
+    if (hasSecurity) {
+      final enable = _parseBinaryPolarity(
+        normalized,
+        includeSecurityVerbs: true,
+      );
+      return enable == null
+          ? const Unrecognized()
+          : SecurityModeIntent(enable: enable);
     }
 
     if (hasTemp) {
       return _parseTemperature(normalized);
     }
 
-    final hasOn = _onActionPattern.hasMatch(normalized);
-    final hasOff = _offActionPattern.hasMatch(normalized);
-    final hasConflictingPolarity =
-        (hasOn && _offWordPattern.hasMatch(normalized)) ||
-        (hasOff && _onWordPattern.hasMatch(normalized));
-
-    if (hasOn != hasOff && !hasConflictingPolarity) {
-      return hasLamp ? LampIntent(turnOn: hasOn) : PlugIntent(turnOn: hasOn);
+    final turnOn = _parseBinaryPolarity(normalized);
+    if (turnOn != null) {
+      return hasLamp ? LampIntent(turnOn: turnOn) : PlugIntent(turnOn: turnOn);
     }
 
     return const Unrecognized();
@@ -195,6 +270,28 @@ class VoiceIntentParser {
       return const OutOfRange();
     }
     return TemperatureThresholdIntent(celsius: value);
+  }
+
+  bool? _parseBinaryPolarity(
+    String normalized, {
+    bool includeSecurityVerbs = false,
+  }) {
+    final hasOn =
+        _onActionPattern.hasMatch(normalized) ||
+        (includeSecurityVerbs &&
+            _securityEnableOnlyPattern.hasMatch(normalized));
+    final hasOff =
+        _offActionPattern.hasMatch(normalized) ||
+        (includeSecurityVerbs &&
+            _securityDisableOnlyPattern.hasMatch(normalized));
+    final hasConflictingPolarity =
+        (hasOn && _offWordPattern.hasMatch(normalized)) ||
+        (hasOff && _onWordPattern.hasMatch(normalized));
+
+    if (hasOn != hasOff && !hasConflictingPolarity) {
+      return hasOn;
+    }
+    return null;
   }
 
   String _normalize(String lowered) {
