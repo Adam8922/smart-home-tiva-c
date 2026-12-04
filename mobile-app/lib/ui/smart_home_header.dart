@@ -10,6 +10,7 @@ import 'app_theme.dart';
 class SmartHomeHeader extends StatelessWidget {
   final bool isAlarmActive;
   final bool isSecurityModeEnabled;
+  final bool isSecurityBreachActive;
   final bool isSecurityModeInFlight;
   final bool canControl;
   final bool canCloseAll;
@@ -20,6 +21,7 @@ class SmartHomeHeader extends StatelessWidget {
     super.key,
     this.isAlarmActive = false,
     this.isSecurityModeEnabled = false,
+    this.isSecurityBreachActive = false,
     this.isSecurityModeInFlight = false,
     this.canControl = false,
     this.canCloseAll = false,
@@ -142,9 +144,11 @@ class SmartHomeHeader extends StatelessWidget {
                   button: true,
                   enabled: isSecurityToggleEnabled,
                   toggled: isSecurityModeEnabled,
-                  label: isSecurityModeEnabled
-                      ? 'Security Mode armed. Tap to disarm.'
-                      : 'Security Mode disarmed. Tap to arm.',
+                  label: isSecurityBreachActive
+                      ? 'Security breach detected. Security Mode armed. Tap to disarm.'
+                      : (isSecurityModeEnabled
+                            ? 'Security Mode armed. Tap to disarm.'
+                            : 'Security Mode disarmed. Tap to arm.'),
                   child: Material(
                     type: MaterialType.transparency,
                     child: InkWell(
@@ -162,6 +166,7 @@ class SmartHomeHeader extends StatelessWidget {
                               isLight: isLight,
                               isAlarmActive: isAlarmActive,
                               isSecurityModeEnabled: isSecurityModeEnabled,
+                              isSecurityBreachActive: isSecurityBreachActive,
                             ),
                           ),
                           if (isSecurityModeInFlight)
@@ -201,11 +206,13 @@ class SmartHomeIllustrationPainter extends CustomPainter {
   final bool isLight;
   final bool isAlarmActive;
   final bool isSecurityModeEnabled;
+  final bool isSecurityBreachActive;
 
   SmartHomeIllustrationPainter({
     required this.isLight,
     required this.isAlarmActive,
     this.isSecurityModeEnabled = false,
+    this.isSecurityBreachActive = false,
   });
 
   @override
@@ -517,17 +524,20 @@ class SmartHomeIllustrationPainter extends CustomPainter {
       )
       ..close();
 
-    if (isSecurityModeEnabled) {
+    if (isSecurityBreachActive || isSecurityModeEnabled) {
+      final shieldColor = isSecurityBreachActive
+          ? AppTheme.alarmActiveColor
+          : primary;
       canvas.drawPath(
         shieldPath,
         Paint()
-          ..color = primary.withValues(alpha: isLight ? 0.26 : 0.34)
+          ..color = shieldColor.withValues(alpha: isLight ? 0.26 : 0.34)
           ..style = PaintingStyle.fill,
       );
       canvas.drawPath(
         shieldPath,
         Paint()
-          ..color = primary.withValues(alpha: 0.85)
+          ..color = shieldColor.withValues(alpha: 0.85)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.2
           ..strokeJoin = StrokeJoin.round,
@@ -548,6 +558,7 @@ class SmartHomeIllustrationPainter extends CustomPainter {
   bool shouldRepaint(covariant SmartHomeIllustrationPainter oldDelegate) {
     return oldDelegate.isLight != isLight ||
         oldDelegate.isAlarmActive != isAlarmActive ||
-        oldDelegate.isSecurityModeEnabled != isSecurityModeEnabled;
+        oldDelegate.isSecurityModeEnabled != isSecurityModeEnabled ||
+        oldDelegate.isSecurityBreachActive != isSecurityBreachActive;
   }
 }

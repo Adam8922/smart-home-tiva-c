@@ -30,6 +30,7 @@ class ControlsSensorsScreen extends StatefulWidget {
 
 class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
   StreamSubscription<bool>? _alarmSubscription;
+  StreamSubscription<bool>? _securityBreachSubscription;
   ApplianceStateNotifier? _subscribedNotifier;
   ScheduleRepository? _fallbackScheduleRepository;
 
@@ -39,7 +40,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     final notifier = _resolveNotifier(context);
     if (notifier != _subscribedNotifier) {
       _subscribedNotifier = notifier;
-      _subscribeToAlarm(notifier);
+      _subscribeToAlerts(notifier);
     }
   }
 
@@ -49,13 +50,21 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     if (widget.notifier != oldWidget.notifier) {
       final notifier = _resolveNotifier(context);
       _subscribedNotifier = notifier;
-      _subscribeToAlarm(notifier);
+      _subscribeToAlerts(notifier);
     }
   }
 
-  void _subscribeToAlarm(ApplianceStateNotifier notifier) {
+  void _subscribeToAlerts(ApplianceStateNotifier notifier) {
     _alarmSubscription?.cancel();
     _alarmSubscription = notifier.alarmEdgeStream.listen((isEdge) {
+      if (isEdge && mounted) {
+        _triggerVibration();
+      }
+    });
+    _securityBreachSubscription?.cancel();
+    _securityBreachSubscription = notifier.securityBreachEdgeStream.listen((
+      isEdge,
+    ) {
       if (isEdge && mounted) {
         _triggerVibration();
       }
@@ -93,6 +102,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
   @override
   void dispose() {
     _alarmSubscription?.cancel();
+    _securityBreachSubscription?.cancel();
     _fallbackScheduleRepository?.dispose();
     super.dispose();
   }
@@ -127,7 +137,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                         height: 50,
                         color: Theme.of(context).scaffoldBackgroundColor,
                       ),
-                      // 1. Persistent High-Visibility Alarm Alert Banner
+                      // 1. Persistent High-Visibility Alarm & Security Alert Banners
                       if (state.isAlarmActive)
                         const AlarmAlertBanner(
                           margin: EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -136,6 +146,19 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                           titleFontSize: 14,
                           subtitleFontSize: 13,
                           iconSpacing: 14,
+                        ),
+                      if (state.isSecurityBreachActive)
+                        SecurityAlertBanner(
+                          canSilence: state.canControl,
+                          isInFlight: state.isBuzzerInFlight,
+                          onSilence: () => notifier.silenceBuzzer(),
+                          margin: EdgeInsets.fromLTRB(
+                            16,
+                            state.isAlarmActive ? 4 : 16,
+                            16,
+                            8,
+                          ),
+                          padding: const EdgeInsets.all(14),
                         ),
 
                       // 2. Disconnected / Link Status Gating Banner
@@ -221,6 +244,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
               SmartHomeHeader(
                 isAlarmActive: state.isAlarmActive,
                 isSecurityModeEnabled: state.isSecurityModeEnabled,
+                isSecurityBreachActive: state.isSecurityBreachActive,
                 isSecurityModeInFlight: state.isSecurityModeInFlight,
                 canControl: state.canControl,
                 canCloseAll: canCloseAll,

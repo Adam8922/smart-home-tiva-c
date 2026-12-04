@@ -47,6 +47,9 @@ class ApplianceState {
   /// Whether an outbound buzzer command is currently in flight awaiting ACK.
   final bool isBuzzerInFlight;
 
+  /// Whether a door-breach security alert is currently active.
+  final bool isSecurityBreachActive;
+
   /// Current lifecycle status of the Bluetooth serial connection.
   final ConnectionStatus connectionStatus;
 
@@ -68,6 +71,7 @@ class ApplianceState {
     this.isSecurityModeInFlight = false,
     this.isBuzzerActive = false,
     this.isBuzzerInFlight = false,
+    this.isSecurityBreachActive = false,
     this.connectionStatus = ConnectionStatus.disconnected,
     this.errorMessage,
   });
@@ -88,6 +92,7 @@ class ApplianceState {
         isSecurityModeInFlight = false,
         isBuzzerActive = false,
         isBuzzerInFlight = false,
+        isSecurityBreachActive = false,
         connectionStatus = ConnectionStatus.disconnected,
         errorMessage = null;
 
@@ -120,6 +125,7 @@ class ApplianceState {
     bool? isSecurityModeInFlight,
     bool? isBuzzerActive,
     bool? isBuzzerInFlight,
+    bool? isSecurityBreachActive,
     ConnectionStatus? connectionStatus,
     String? errorMessage,
     bool clearError = false,
@@ -141,6 +147,8 @@ class ApplianceState {
           isSecurityModeInFlight ?? this.isSecurityModeInFlight,
       isBuzzerActive: isBuzzerActive ?? this.isBuzzerActive,
       isBuzzerInFlight: isBuzzerInFlight ?? this.isBuzzerInFlight,
+      isSecurityBreachActive:
+          isSecurityBreachActive ?? this.isSecurityBreachActive,
       connectionStatus: connectionStatus ?? this.connectionStatus,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -165,6 +173,7 @@ class ApplianceState {
           isSecurityModeInFlight == other.isSecurityModeInFlight &&
           isBuzzerActive == other.isBuzzerActive &&
           isBuzzerInFlight == other.isBuzzerInFlight &&
+          isSecurityBreachActive == other.isSecurityBreachActive &&
           connectionStatus == other.connectionStatus &&
           errorMessage == other.errorMessage;
 
@@ -184,11 +193,12 @@ class ApplianceState {
         isSecurityModeInFlight,
         isBuzzerActive,
         isBuzzerInFlight,
+        isSecurityBreachActive,
         connectionStatus,
         errorMessage,
       );
 
   @override
   String toString() =>
-      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), status: $connectionStatus, error: $errorMessage)';
+      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), breach: $isSecurityBreachActive, status: $connectionStatus, error: $errorMessage)';
 }

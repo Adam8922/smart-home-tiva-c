@@ -644,5 +644,173 @@ void main() {
       expect(transport.sentLines, isEmpty);
       expect(notifier.state.isSecurityModeEnabled, isFalse);
     });
+
+    testWidgets(
+        'door breach while armed shows SecurityAlertBanner alongside AlarmAlertBanner, tints shield red, and vibrates once',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await connectWithState(
+        temp: 35.0,
+        limit: 30,
+        door: 'CLOSED',
+        securityMode: true,
+        buzzer: false,
+      );
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      SmartHomeIllustrationPainter housePainter() {
+        final customPaint = tester.widget<CustomPaint>(
+          find.byKey(const Key('smart_home_illustration_paint')),
+        );
+        return customPaint.painter! as SmartHomeIllustrationPainter;
+      }
+
+      // Initially temperature alarm is active, no security breach
+      expect(find.byKey(const Key('alarm_alert_banner')), findsOneWidget);
+      expect(find.byKey(const Key('security_alert_banner')), findsNothing);
+      expect(housePainter().isSecurityModeEnabled, isTrue);
+      expect(housePainter().isSecurityBreachActive, isFalse);
+      expect(vibrationCount, 0);
+
+      // Door opens while armed -> simulator emits DOOR:OPEN and BUZZER:1
+      transport.emitIncomingLine('DOOR:OPEN');
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('alarm_alert_banner')), findsOneWidget);
+      expect(find.byKey(const Key('security_alert_banner')), findsOneWidget);
+      expect(find.text('Silence'), findsOneWidget);
+      expect(housePainter().isSecurityBreachActive, isTrue);
+      // Single haptic vibration even though DOOR:OPEN and BUZZER:1 arrived together
+      expect(vibrationCount, 1);
+      expect(tester.takeException(), isNull);
+
+      // Closing the door retains the breach banner and red shield
+      transport.emitIncomingLine('DOOR:CLOSED');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('security_alert_banner')), findsOneWidget);
+      expect(housePainter().isSecurityBreachActive, isTrue);
+    });
+
+    testWidgets(
+        'Silence button gates on canControl && !isBuzzerInFlight, sends BUZZER:0, and clears breach without disarming',
+        (tester) async {
+      await connectWithState(
+        door: 'OPEN',
+        securityMode: true,
+        buzzer: true,
+      );
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      SmartHomeIllustrationPainter housePainter() {
+        final customPaint = tester.widget<CustomPaint>(
+          find.byKey(const Key('smart_home_illustration_paint')),
+        );
+        return customPaint.painter! as SmartHomeIllustrationPainter;
+      }
+
+      expect(find.byKey(const Key('security_alert_banner')), findsOneWidget);
+      expect(housePainter().isSecurityBreachActive, isTrue);
+
+      final silenceFinder = find.byKey(const Key('silence_buzzer_button'));
+      expect(silenceFinder, findsOneWidget);
+      expect(
+        tester.widget<ButtonStyleButton>(silenceFinder).onPressed,
+        isNotNull,
+      );
+
+      // Disable autoAck to verify in-flight gating
+      transport.autoAck = false;
+      transport.clearSentLines();
+
+      await tester.tap(silenceFinder);
+      await tester.pump();
+
+      expect(notifier.state.isBuzzerInFlight, isTrue);
+      expect(transport.sentLines, ['BUZZER:0']);
+      expect(
+        tester.widget<ButtonStyleButton>(silenceFinder).onPressed,
+        isNull,
+      );
+
+      // ACK:BUZZER:0 clears breach banner & red tint while keeping Security Mode armed
+      transport.emitIncomingLine('ACK:BUZZER:0');
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isBuzzerInFlight, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(find.byKey(const Key('security_alert_banner')), findsNothing);
+      expect(housePainter().isSecurityModeEnabled, isTrue);
+      expect(housePainter().isSecurityBreachActive, isFalse);
+    });
+
+    testWidgets(
+        'Silence button is disabled when disconnected during an active breach',
+        (tester) async {
+      await connectWithState(
+        door: 'OPEN',
+        securityMode: true,
+        buzzer: true,
+      );
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('security_alert_banner')), findsOneWidget);
+
+      await notifier.disconnect();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('security_alert_banner')), findsOneWidget);
+      final silenceBtn = tester.widget<ButtonStyleButton>(
+        find.byKey(const Key('silence_buzzer_button')),
+      );
+      expect(silenceBtn.onPressed, isNull);
+    });
+
+    testWidgets(
+        'arming while door is OPEN triggers breach banner, red shield, BUZZER:1, and single vibration; SEC:0 clears all',
+        (tester) async {
+      await connectWithState(
+        door: 'OPEN',
+        securityMode: false,
+        buzzer: false,
+      );
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('security_alert_banner')), findsNothing);
+      expect(vibrationCount, 0);
+
+      transport.clearSentLines();
+      await tester.tap(find.byKey(const Key('security_mode_house_button')));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+
+      expect(transport.sentLines, containsAllInOrder(['SEC:1', 'BUZZER:1']));
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(notifier.state.isBuzzerActive, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(find.byKey(const Key('security_alert_banner')), findsOneWidget);
+      expect(vibrationCount, 1);
+
+      // Disarm via house button -> clears security mode, buzzer, and breach banner
+      await tester.tap(find.byKey(const Key('security_mode_house_button')));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(find.byKey(const Key('security_alert_banner')), findsNothing);
+    });
   });
 }

@@ -9,6 +9,8 @@ class MockBluetoothTransport implements BluetoothTransport {
   final List<String> _rawSentLines = [];
 
   bool _isConnected = false;
+  bool _isEmitting = false;
+  final List<String> _pendingEmissions = [];
   Timer? _periodicTimer;
 
   /// Whether outbound control commands automatically trigger corresponding ACKs.
@@ -94,9 +96,40 @@ class MockBluetoothTransport implements BluetoothTransport {
   }
 
   /// Manually injects a sanitized line into the [incomingLines] stream.
+  ///
+  /// Queues re-entrant emissions so chained auto-ACK commands (e.g. `closeAll`
+  /// or `SEC:1` -> `BUZZER:1`) never fail on the synchronous broadcast stream.
   void emitIncomingLine(String line) {
-    if (!_incomingController.isClosed) {
-      _incomingController.add(line.replaceAll(RegExp(r'\r?\n$'), ''));
+    if (_incomingController.isClosed) return;
+    final sanitized = line.replaceAll(RegExp(r'\r?\n$'), '');
+    if (_isEmitting) {
+      _pendingEmissions.add(sanitized);
+      return;
+    }
+
+    _isEmitting = true;
+    try {
+      _deliverLine(sanitized);
+      while (_pendingEmissions.isNotEmpty && !_incomingController.isClosed) {
+        final next = _pendingEmissions.removeAt(0);
+        _deliverLine(next);
+      }
+    } finally {
+      _isEmitting = false;
+    }
+  }
+
+  void _deliverLine(String sanitized) {
+    final wasOpen = doorState == 'OPEN';
+    if (sanitized == 'DOOR:OPEN') {
+      doorState = 'OPEN';
+    } else if (sanitized == 'DOOR:CLOSED') {
+      doorState = 'CLOSED';
+    }
+    _incomingController.add(sanitized);
+    if (sanitized == 'DOOR:OPEN' && !wasOpen && autoAck && securityMode) {
+      buzzerState = true;
+      _pendingEmissions.add('BUZZER:1');
     }
   }
 
@@ -148,6 +181,10 @@ class MockBluetoothTransport implements BluetoothTransport {
           buzzerState = false;
         }
         emitIncomingLine('ACK:SEC:$stateStr');
+        if (securityMode && doorState == 'OPEN') {
+          buzzerState = true;
+          emitIncomingLine('BUZZER:1');
+        }
       }
       return;
     }

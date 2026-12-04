@@ -38,6 +38,7 @@ void main() {
       expect(state.isSecurityModeInFlight, isFalse);
       expect(state.isBuzzerActive, isFalse);
       expect(state.isBuzzerInFlight, isFalse);
+      expect(state.isSecurityBreachActive, isFalse);
       expect(state.isAnyInFlight, isFalse);
       expect(state.errorMessage, isNull);
       expect(notifier.queueLength, 0);
@@ -56,6 +57,10 @@ void main() {
 
       final secResult = await notifier.setSecurityMode(true);
       expect(secResult, isFalse);
+      expect(notifier.state.errorMessage, contains('not connected'));
+
+      final silenceResult = await notifier.silenceBuzzer();
+      expect(silenceResult, isFalse);
       expect(notifier.state.errorMessage, contains('not connected'));
 
       final syncResult = await notifier.syncStatus();
@@ -1046,6 +1051,356 @@ void main() {
       expect(notifier.state.isBuzzerInFlight, isFalse);
       expect(notifier.state.isAnyInFlight, isFalse);
       expect(notifier.state.isSecurityModeEnabled, isFalse);
+    });
+  });
+
+  group('ApplianceStateNotifier - Door Breach, Buzzer & Silence Control', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    Future<void> connectWithLines(List<String> lines) async {
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines(lines);
+      await connectFuture;
+      transport.clearSentLines();
+    }
+
+    setUp(() {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 50),
+        syncTimeout: const Duration(milliseconds: 200),
+      );
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('STATUS? suppresses live DOOR:OPEN breach across all line orderings when BUZZER:0', () async {
+      final edgeEvents = <bool>[];
+      final sub = notifier.securityBreachEdgeStream.listen(edgeEvents.add);
+
+      // Ordering 1: SEC:1 before DOOR:OPEN, BUZZER:0 last
+      await connectWithLines([
+        'SEC:1',
+        'DOOR:OPEN',
+        'LAMP:0',
+        'PLUG:0',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'BUZZER:0',
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(notifier.state.doorState, DoorState.open);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(edgeEvents, isEmpty);
+
+      await notifier.disconnect();
+
+      // Ordering 2: DOOR:OPEN before SEC:1, BUZZER:0 inside snapshot
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'BUZZER:0',
+        'SEC:1',
+        'DOOR:OPEN',
+        'ALARM:0',
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(edgeEvents, isEmpty);
+
+      await sub.cancel();
+    });
+
+    test('STATUS? with SEC:1 and BUZZER:1 raises breach once regardless of line order', () async {
+      final edgeEvents = <bool>[];
+      final sub = notifier.securityBreachEdgeStream.listen(edgeEvents.add);
+
+      // Ordering 1: SEC:1 and BUZZER:1 before snapshot completes
+      await connectWithLines([
+        'SEC:1',
+        'BUZZER:1',
+        'DOOR:OPEN',
+        'LAMP:0',
+        'PLUG:0',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+
+      await notifier.disconnect();
+      // Reset state via clean snapshot
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:0',
+        'BUZZER:0',
+      ]);
+      edgeEvents.clear();
+      await notifier.disconnect();
+
+      // Ordering 2: BUZZER:1 then SEC:1 after 6 required snapshot lines
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:OPEN',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'BUZZER:1',
+        'SEC:1',
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+
+      await sub.cancel();
+    });
+
+    test('non-open to OPEN transition while armed raises breach and deduplicates simultaneous BUZZER:1', () async {
+      final edgeEvents = <bool>[];
+      final sub = notifier.securityBreachEdgeStream.listen(edgeEvents.add);
+
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:1',
+        'BUZZER:0',
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+
+      // Simultaneous DOOR:OPEN + BUZZER:1 produces single edge event
+      transport.emitIncomingLine('DOOR:OPEN');
+      transport.emitIncomingLine('BUZZER:1');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.doorState, DoorState.open);
+      expect(notifier.state.isBuzzerActive, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+
+      // DOOR:CLOSED does not clear active breach or buzzer
+      transport.emitIncomingLine('DOOR:CLOSED');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.doorState, DoorState.closed);
+      expect(notifier.state.isBuzzerActive, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+
+      await sub.cancel();
+    });
+
+    test('DOOR:OPEN from null doorState while armed triggers breach', () async {
+      final edgeEvents = <bool>[];
+      final sub = notifier.securityBreachEdgeStream.listen(edgeEvents.add);
+
+      // Simulate older firmware sync that omitted DOOR and SEC, then live SEC:1 and DOOR:OPEN
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture; // Completes via syncTimeout
+      expect(notifier.state.doorState, isNull);
+
+      transport.emitIncomingLine('SEC:1');
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+
+      await sub.cancel();
+    });
+
+    test('duplicate DOOR:OPEN without intervening DOOR:CLOSED does not re-trigger after silence', () async {
+      final edgeEvents = <bool>[];
+      final sub = notifier.securityBreachEdgeStream.listen(edgeEvents.add);
+
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:1',
+        'BUZZER:0',
+      ]);
+
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future<void>.delayed(Duration.zero);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+
+      // Silence while door remains OPEN
+      final silenceFuture = notifier.silenceBuzzer();
+      expect(notifier.state.isBuzzerInFlight, isTrue);
+      expect(transport.sentLines, ['BUZZER:0']);
+      transport.emitIncomingLine('ACK:BUZZER:0');
+      expect(await silenceFuture, isTrue);
+      expect(notifier.state.isBuzzerInFlight, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+
+      // Duplicate DOOR:OPEN without DOOR:CLOSED does not re-trigger
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future<void>.delayed(Duration.zero);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(edgeEvents, [true]);
+
+      // Post-silence syncStatus() with SEC:1, DOOR:OPEN, BUZZER:0 does not re-trigger
+      final syncFuture = notifier.syncStatus();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:OPEN',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:1',
+        'BUZZER:0',
+      ]);
+      expect(await syncFuture, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+      expect(edgeEvents, [true]);
+
+      // After DOOR:CLOSED then DOOR:OPEN, breach re-triggers
+      transport.emitIncomingLine('DOOR:CLOSED');
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future<void>.delayed(Duration.zero);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true, true]);
+
+      await sub.cancel();
+    });
+
+    test('BUZZER:1 raises breach only while armed', () async {
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:0',
+        'BUZZER:0',
+      ]);
+
+      transport.emitIncomingLine('BUZZER:1');
+      expect(notifier.state.isBuzzerActive, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
+
+      transport.emitIncomingLine('BUZZER:0');
+      expect(notifier.state.isBuzzerActive, isFalse);
+
+      transport.emitIncomingLine('SEC:1');
+      transport.emitIncomingLine('BUZZER:1');
+      expect(notifier.state.isBuzzerActive, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+    });
+
+    test('ACK:SEC:1 while door is OPEN resolves true, raises breach, and enqueues BUZZER:1 (retains breach even if BUZZER:1 times out)', () async {
+      final edgeEvents = <bool>[];
+      final sub = notifier.securityBreachEdgeStream.listen(edgeEvents.add);
+
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:OPEN',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:0',
+        'BUZZER:0',
+      ]);
+
+      final armFuture = notifier.setSecurityMode(true);
+      expect(transport.sentLines, ['SEC:1']);
+
+      transport.emitIncomingLine('ACK:SEC:1');
+      expect(await armFuture, isTrue);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(edgeEvents, [true]);
+      expect(transport.sentLines, ['SEC:1', 'BUZZER:1']);
+      expect(notifier.state.isBuzzerInFlight, isTrue);
+
+      // Let BUZZER:1 time out -> breach must remain active so Silence banner stays
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      expect(notifier.state.isBuzzerInFlight, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(notifier.state.errorMessage, 'Command timed out: BUZZER:1');
+
+      await sub.cancel();
+    });
+
+    test('silenceBuzzer rolls back in-flight on timeout and SEC:0 clears security, buzzer, and breach', () async {
+      await connectWithLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:OPEN',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        'SEC:1',
+        'BUZZER:1',
+      ]);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+
+      // Silence timeout rollback
+      final silenceFuture = notifier.silenceBuzzer();
+      expect(notifier.state.isBuzzerInFlight, isTrue);
+      expect(await silenceFuture, isFalse);
+      expect(notifier.state.isBuzzerInFlight, isFalse);
+      expect(notifier.state.isBuzzerActive, isTrue);
+      expect(notifier.state.isSecurityBreachActive, isTrue);
+      expect(notifier.state.errorMessage, 'Command timed out: BUZZER:0');
+
+      // SEC:0 clears all three
+      final disarmFuture = notifier.setSecurityMode(false);
+      transport.emitIncomingLine('ACK:SEC:0');
+      expect(await disarmFuture, isTrue);
+
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(notifier.state.isSecurityBreachActive, isFalse);
     });
   });
 }

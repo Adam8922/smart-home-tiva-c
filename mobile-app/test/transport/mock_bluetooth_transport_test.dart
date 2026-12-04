@@ -256,5 +256,67 @@ void main() {
       transport.currentTemp = 30.1;
       expect(transport.alarmState, isTrue);
     });
+
+    test('emitIncomingLine updates doorState on DOOR:OPEN and DOOR:CLOSED', () {
+      expect(transport.doorState, equals('CLOSED'));
+
+      transport.emitIncomingLine('DOOR:OPEN');
+      expect(transport.doorState, equals('OPEN'));
+
+      transport.emitIncomingLine('DOOR:CLOSED');
+      expect(transport.doorState, equals('CLOSED'));
+    });
+
+    test(
+        'emitIncomingLine DOOR:OPEN autonomously activates buzzer and emits BUZZER:1 when autoAck and securityMode are enabled',
+        () async {
+      transport.autoAck = true;
+      transport.securityMode = true;
+      transport.doorState = 'CLOSED';
+      transport.buzzerState = false;
+
+      final received = <String>[];
+      final sub = transport.incomingLines.listen(received.add);
+
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future.delayed(Duration.zero);
+
+      expect(transport.doorState, equals('OPEN'));
+      expect(transport.buzzerState, isTrue);
+      expect(received, equals(['DOOR:OPEN', 'BUZZER:1']));
+
+      // Repeated DOOR:OPEN when already OPEN does not re-emit BUZZER:1
+      received.clear();
+      transport.buzzerState = false;
+      transport.emitIncomingLine('DOOR:OPEN');
+      await Future.delayed(Duration.zero);
+
+      expect(transport.buzzerState, isFalse);
+      expect(received, equals(['DOOR:OPEN']));
+
+      await sub.cancel();
+    });
+
+    test(
+        'autoAck on SEC:1 while doorState is OPEN sets buzzerState and emits BUZZER:1',
+        () async {
+      transport.autoAck = true;
+      transport.doorState = 'OPEN';
+      transport.securityMode = false;
+      transport.buzzerState = false;
+      await transport.connect('00:14:03:05:5A:B1');
+
+      final received = <String>[];
+      final sub = transport.incomingLines.listen(received.add);
+
+      await transport.send('SEC:1\n');
+      await Future.delayed(Duration.zero);
+
+      expect(transport.securityMode, isTrue);
+      expect(transport.buzzerState, isTrue);
+      expect(received, equals(['ACK:SEC:1', 'BUZZER:1']));
+
+      await sub.cancel();
+    });
   });
 }

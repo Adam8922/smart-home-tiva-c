@@ -35,6 +35,8 @@ class ApplianceStateNotifier extends ChangeNotifier {
       StreamController<DoorStateChanged>.broadcast();
   final StreamController<bool> _alarmEdgeController =
       StreamController<bool>.broadcast();
+  final StreamController<bool> _securityBreachEdgeController =
+      StreamController<bool>.broadcast();
 
   static const Set<Type> _snapshotFieldTypes = {
     LampStateChanged,
@@ -68,6 +70,10 @@ class ApplianceStateNotifier extends ChangeNotifier {
 
   /// Broadcast stream fired when the overtemperature alarm transitions from 0 to 1.
   Stream<bool> get alarmEdgeStream => _alarmEdgeController.stream;
+
+  /// Broadcast stream fired once on each rising-edge (false -> true) door breach transition.
+  Stream<bool> get securityBreachEdgeStream =>
+      _securityBreachEdgeController.stream;
 
   /// Number of commands currently waiting in the FIFO queue plus active command.
   int get queueLength =>
@@ -192,6 +198,19 @@ class ApplianceStateNotifier extends ChangeNotifier {
       return Future.value(false);
     }
     final cmd = _SecurityModeCommand(enable);
+    return _enqueue(cmd);
+  }
+
+  /// Silences the hardware buzzer (`BUZZER:0`) and clears any active breach banner
+  /// without disarming Security Mode.
+  ///
+  /// Returns a Future completing to `true` on confirmed ACK, or `false` on timeout/failure.
+  Future<bool> silenceBuzzer() {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    final cmd = _BuzzerCommand(false);
     return _enqueue(cmd);
   }
 
@@ -324,10 +343,12 @@ class ApplianceStateNotifier extends ChangeNotifier {
       final wire = ProtocolCommands.formatForWire(cmd.wireCommand);
       await _transport.send(wire);
 
-      _commandTimeoutTimer?.cancel();
-      _commandTimeoutTimer = Timer(_commandTimeout, () {
-        _handleCommandTimeout(cmd);
-      });
+      if (_activeCommand == cmd) {
+        _commandTimeoutTimer?.cancel();
+        _commandTimeoutTimer = Timer(_commandTimeout, () {
+          _handleCommandTimeout(cmd);
+        });
+      }
     } catch (e) {
       _handleCommandFailure(cmd, 'Failed to send command: $e');
     }
@@ -359,9 +380,18 @@ class ApplianceStateNotifier extends ChangeNotifier {
     _syncTimeoutTimer?.cancel();
     _syncTimeoutTimer = null;
 
-    if (_state.connectionStatus == ConnectionStatus.syncing) {
+    final shouldRaiseBreach =
+        _state.isSecurityModeEnabled && _state.isBuzzerActive;
+    if (_state.connectionStatus == ConnectionStatus.syncing ||
+        shouldRaiseBreach) {
       _updateState(
-        _state.copyWith(connectionStatus: ConnectionStatus.connected),
+        _state.copyWith(
+          connectionStatus: _state.connectionStatus == ConnectionStatus.syncing
+              ? ConnectionStatus.connected
+              : _state.connectionStatus,
+          isSecurityBreachActive:
+              shouldRaiseBreach ? true : _state.isSecurityBreachActive,
+        ),
       );
     }
 
@@ -396,7 +426,21 @@ class ApplianceStateNotifier extends ChangeNotifier {
     } else if (event is DoorStateChanged) {
       _doorEventController.add(event);
       _doorLogRepository?.recordTransition(event.state);
-      _updateState(_state.copyWith(doorState: event.state));
+      final previousDoorState = _state.doorState;
+      final isDoorOpenTransition =
+          event.state == DoorState.open && previousDoorState != DoorState.open;
+      final triggerBreach =
+          _state.connectionStatus == ConnectionStatus.connected &&
+          isDoorOpenTransition &&
+          _state.isSecurityModeEnabled;
+      _updateState(
+        _state.copyWith(
+          doorState: event.state,
+          isSecurityBreachActive: triggerBreach
+              ? true
+              : _state.isSecurityBreachActive,
+        ),
+      );
     } else if (event is AlarmStateChanged) {
       final wasAlarm = _state.isAlarmActive;
       final isAlarm = event.isAlarmActive;
@@ -428,18 +472,37 @@ class ApplianceStateNotifier extends ChangeNotifier {
       }
     } else if (event is SecurityModeStateChanged) {
       if (!_state.isSecurityModeInFlight) {
+        final isDisarming = !event.isEnabled;
+        final shouldRaiseBreach =
+            _state.connectionStatus == ConnectionStatus.connected &&
+            event.isEnabled &&
+            _state.isBuzzerActive;
         _updateState(
           _state.copyWith(
             isSecurityModeEnabled: event.isEnabled,
-            isBuzzerActive: (!event.isEnabled && !_state.isBuzzerInFlight)
+            isBuzzerActive: (isDisarming && !_state.isBuzzerInFlight)
                 ? false
                 : _state.isBuzzerActive,
+            isSecurityBreachActive: isDisarming
+                ? false
+                : (shouldRaiseBreach ? true : _state.isSecurityBreachActive),
           ),
         );
       }
     } else if (event is BuzzerStateChanged) {
       if (!_state.isBuzzerInFlight) {
-        _updateState(_state.copyWith(isBuzzerActive: event.isActive));
+        final shouldRaiseBreach =
+            _state.connectionStatus == ConnectionStatus.connected &&
+            event.isActive &&
+            _state.isSecurityModeEnabled;
+        _updateState(
+          _state.copyWith(
+            isBuzzerActive: event.isActive,
+            isSecurityBreachActive: !event.isActive
+                ? false
+                : (shouldRaiseBreach ? true : _state.isSecurityBreachActive),
+          ),
+        );
       }
     }
 
@@ -576,9 +639,14 @@ class ApplianceStateNotifier extends ChangeNotifier {
   }
 
   void _updateState(ApplianceState newState) {
+    final wasBreach = _state.isSecurityBreachActive;
+    final isBreach = newState.isSecurityBreachActive;
     if (_state != newState) {
       _state = newState;
       notifyListeners();
+      if (!wasBreach && isBreach && !_securityBreachEdgeController.isClosed) {
+        _securityBreachEdgeController.add(true);
+      }
     }
   }
 
@@ -592,6 +660,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
     _syncTimeoutTimer?.cancel();
     _doorEventController.close();
     _alarmEdgeController.close();
+    _securityBreachEdgeController.close();
     super.dispose();
   }
 }
@@ -730,15 +799,32 @@ class _SecurityModeCommand extends _QueuedCommand {
 
   @override
   void applySuccess(ApplianceStateNotifier notifier) {
-    notifier._updateState(
-      notifier.state.copyWith(
-        isSecurityModeEnabled: enable,
-        isSecurityModeInFlight: false,
-        isBuzzerActive: (!enable && !notifier.state.isBuzzerInFlight)
-            ? false
-            : notifier.state.isBuzzerActive,
-      ),
-    );
+    if (enable) {
+      final doorIsOpen = notifier.state.doorState == DoorState.open;
+      final shouldBreach = doorIsOpen || notifier.state.isBuzzerActive;
+      notifier._updateState(
+        notifier.state.copyWith(
+          isSecurityModeEnabled: true,
+          isSecurityModeInFlight: false,
+          isSecurityBreachActive:
+              shouldBreach ? true : notifier.state.isSecurityBreachActive,
+        ),
+      );
+      if (doorIsOpen && !notifier.state.isBuzzerActive) {
+        notifier._enqueue(_BuzzerCommand(true));
+      }
+    } else {
+      notifier._updateState(
+        notifier.state.copyWith(
+          isSecurityModeEnabled: false,
+          isSecurityModeInFlight: false,
+          isBuzzerActive: !notifier.state.isBuzzerInFlight
+              ? false
+              : notifier.state.isBuzzerActive,
+          isSecurityBreachActive: false,
+        ),
+      );
+    }
   }
 
   @override
@@ -746,6 +832,45 @@ class _SecurityModeCommand extends _QueuedCommand {
     notifier._updateState(
       notifier.state.copyWith(isSecurityModeInFlight: false),
     );
+  }
+}
+
+class _BuzzerCommand extends _QueuedCommand {
+  final bool activate;
+  _BuzzerCommand(this.activate);
+
+  @override
+  String get wireCommand => ProtocolCommands.setBuzzer(activate);
+
+  @override
+  bool matchesAck(CommandAck ack) =>
+      ack.isBuzzer && ack.targetBuzzerState == activate;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isBuzzerInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(
+        isBuzzerActive: activate,
+        isBuzzerInFlight: false,
+        isSecurityBreachActive: activate
+            ? (notifier.state.isSecurityModeEnabled
+                  ? true
+                  : notifier.state.isSecurityBreachActive)
+            : false,
+      ),
+    );
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(notifier.state.copyWith(isBuzzerInFlight: false));
   }
 }
 
