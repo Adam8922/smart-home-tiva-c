@@ -256,6 +256,10 @@ void main() {
       expect(notifier.state.isAlarmActive, isFalse);
 
       // 6. Inject Full Snapshot
+      final injected = <String>[];
+      final sub = transport.incomingLines.listen(injected.add);
+      addTearDown(sub.cancel);
+
       final snapshotFinder = find.byKey(const Key('sim_snapshot'));
       await tester.ensureVisible(snapshotFinder);
       await tester.tap(snapshotFinder);
@@ -265,6 +269,22 @@ void main() {
       expect(notifier.state.isLampOn, isFalse);
       expect(notifier.state.isPlugOn, isFalse);
       expect(notifier.state.doorState, DoorState.closed);
+      expect(injected, containsAll(['SEC:0', 'BUZZER:0']));
+
+      // 7. Security Mode & Buzzer injection buttons
+      injected.clear();
+      for (final entry in {
+        'sim_sec_on': 'SEC:1',
+        'sim_sec_off': 'SEC:0',
+        'sim_buzzer_on': 'BUZZER:1',
+        'sim_buzzer_off': 'BUZZER:0',
+      }.entries) {
+        final btnFinder = find.byKey(Key(entry.key));
+        await tester.ensureVisible(btnFinder);
+        await tester.tap(btnFinder);
+        await tester.pumpAndSettle();
+        expect(injected, contains(entry.value));
+      }
     });
   });
 }

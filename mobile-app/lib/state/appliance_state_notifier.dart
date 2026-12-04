@@ -133,6 +133,8 @@ class ApplianceStateNotifier extends ChangeNotifier {
           isLampInFlight: false,
           isPlugInFlight: false,
           isLimitInFlight: false,
+          isSecurityModeInFlight: false,
+          isBuzzerInFlight: false,
         ),
       );
     }
@@ -178,6 +180,18 @@ class ApplianceStateNotifier extends ChangeNotifier {
       return Future.value(false);
     }
     final cmd = _LimitCommand(limit);
+    return _enqueue(cmd);
+  }
+
+  /// Arms or disarms Security Mode via pessimistic execution (`SEC:1` / `SEC:0`).
+  ///
+  /// Returns a Future completing to `true` on confirmed ACK, or `false` on timeout/failure.
+  Future<bool> setSecurityMode(bool enable) {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    final cmd = _SecurityModeCommand(enable);
     return _enqueue(cmd);
   }
 
@@ -412,6 +426,21 @@ class ApplianceStateNotifier extends ChangeNotifier {
       if (!_state.isLimitInFlight) {
         _updateState(_state.copyWith(temperatureLimit: event.limit));
       }
+    } else if (event is SecurityModeStateChanged) {
+      if (!_state.isSecurityModeInFlight) {
+        _updateState(
+          _state.copyWith(
+            isSecurityModeEnabled: event.isEnabled,
+            isBuzzerActive: (!event.isEnabled && !_state.isBuzzerInFlight)
+                ? false
+                : _state.isBuzzerActive,
+          ),
+        );
+      }
+    } else if (event is BuzzerStateChanged) {
+      if (!_state.isBuzzerInFlight) {
+        _updateState(_state.copyWith(isBuzzerActive: event.isActive));
+      }
     }
 
     // Check if snapshot hydration is complete
@@ -517,6 +546,8 @@ class ApplianceStateNotifier extends ChangeNotifier {
         isLampInFlight: false,
         isPlugInFlight: false,
         isLimitInFlight: false,
+        isSecurityModeInFlight: false,
+        isBuzzerInFlight: false,
       ),
     );
   }
@@ -533,6 +564,8 @@ class ApplianceStateNotifier extends ChangeNotifier {
           isLampInFlight: false,
           isPlugInFlight: false,
           isLimitInFlight: false,
+          isSecurityModeInFlight: false,
+          isBuzzerInFlight: false,
         ),
       );
     }
@@ -674,6 +707,45 @@ class _LimitCommand extends _QueuedCommand {
   @override
   void applyRollback(ApplianceStateNotifier notifier) {
     notifier._updateState(notifier.state.copyWith(isLimitInFlight: false));
+  }
+}
+
+class _SecurityModeCommand extends _QueuedCommand {
+  final bool enable;
+  _SecurityModeCommand(this.enable);
+
+  @override
+  String get wireCommand => ProtocolCommands.setSecurityMode(enable);
+
+  @override
+  bool matchesAck(CommandAck ack) =>
+      ack.isSecurityMode && ack.targetSecurityState == enable;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isSecurityModeInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(
+        isSecurityModeEnabled: enable,
+        isSecurityModeInFlight: false,
+        isBuzzerActive: (!enable && !notifier.state.isBuzzerInFlight)
+            ? false
+            : notifier.state.isBuzzerActive,
+      ),
+    );
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isSecurityModeInFlight: false),
+    );
   }
 }
 

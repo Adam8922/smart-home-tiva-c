@@ -17,6 +17,8 @@ void main() {
       expect(transport.isConnected, isFalse);
       expect(transport.sentLines, isEmpty);
       expect(transport.connectedAddress, isNull);
+      expect(transport.securityMode, isFalse);
+      expect(transport.buzzerState, isFalse);
     });
 
     test('connect updates connection state and stores address', () async {
@@ -171,6 +173,8 @@ void main() {
       transport.doorState = 'OPEN';
       transport.currentTemp = 27.2;
       transport.currentLimit = 29;
+      transport.securityMode = true;
+      transport.buzzerState = true;
 
       await transport.connect('00:14:03:05:5A:B1');
 
@@ -190,8 +194,55 @@ void main() {
           'TEMP:27.2',
           'LIMIT:29',
           'ALARM:0',
+          'SEC:1',
+          'BUZZER:1',
         ]),
       );
+
+      await sub.cancel();
+    });
+
+    test('autoAck generates ACK for SEC commands and clears buzzerState on SEC:0',
+        () async {
+      transport.autoAck = true;
+      transport.buzzerState = true;
+      await transport.connect('00:14:03:05:5A:B1');
+
+      final received = <String>[];
+      final sub = transport.incomingLines.listen(received.add);
+
+      await transport.send('SEC:1\n');
+      expect(transport.securityMode, isTrue);
+      expect(transport.buzzerState, isTrue);
+
+      await transport.send('SEC:0\n');
+      expect(transport.securityMode, isFalse);
+      expect(transport.buzzerState, isFalse);
+
+      await Future.delayed(Duration.zero);
+
+      expect(received, equals(['ACK:SEC:1', 'ACK:SEC:0']));
+
+      await sub.cancel();
+    });
+
+    test('autoAck generates ACK for BUZZER commands and updates buzzerState',
+        () async {
+      transport.autoAck = true;
+      await transport.connect('00:14:03:05:5A:B1');
+
+      final received = <String>[];
+      final sub = transport.incomingLines.listen(received.add);
+
+      await transport.send('BUZZER:1\n');
+      expect(transport.buzzerState, isTrue);
+
+      await transport.send('BUZZER:0\n');
+      expect(transport.buzzerState, isFalse);
+
+      await Future.delayed(Duration.zero);
+
+      expect(received, equals(['ACK:BUZZER:1', 'ACK:BUZZER:0']));
 
       await sub.cancel();
     });

@@ -206,8 +206,12 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
             children: [
               SmartHomeHeader(
                 isAlarmActive: state.isAlarmActive,
+                isSecurityModeEnabled: state.isSecurityModeEnabled,
+                isSecurityModeInFlight: state.isSecurityModeInFlight,
                 canControl: state.canControl,
                 canCloseAll: canCloseAll,
+                onToggleSecurityMode: () =>
+                    notifier.setSecurityMode(!state.isSecurityModeEnabled),
                 onCloseAll: () => notifier.closeAll(),
               ),
               Padding(

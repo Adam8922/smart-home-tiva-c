@@ -79,6 +79,26 @@ void main() {
       expect(plugOff, isA<PlugStateChanged>());
       expect((plugOff as PlugStateChanged).isOn, isFalse);
     });
+
+    test('parses security mode state (SEC:1, SEC:0)', () {
+      final secOn = parser.parseLine('SEC:1');
+      expect(secOn, isA<SecurityModeStateChanged>());
+      expect((secOn as SecurityModeStateChanged).isEnabled, isTrue);
+
+      final secOff = parser.parseLine('SEC:0');
+      expect(secOff, isA<SecurityModeStateChanged>());
+      expect((secOff as SecurityModeStateChanged).isEnabled, isFalse);
+    });
+
+    test('parses buzzer state (BUZZER:1, BUZZER:0)', () {
+      final buzzerOn = parser.parseLine('BUZZER:1');
+      expect(buzzerOn, isA<BuzzerStateChanged>());
+      expect((buzzerOn as BuzzerStateChanged).isActive, isTrue);
+
+      final buzzerOff = parser.parseLine('BUZZER:0');
+      expect(buzzerOff, isA<BuzzerStateChanged>());
+      expect((buzzerOff as BuzzerStateChanged).isActive, isFalse);
+    });
   });
 
   group('ProtocolParser - Command Acknowledgements (ACK)', () {
@@ -140,6 +160,65 @@ void main() {
       expect(ack.targetLimit, 35);
       expect(ack.targetRelayState, isNull);
       expect(ack, equals(CommandAck.limit(35)));
+    });
+
+    test('parses ACK:SEC:1 and ACK:SEC:0 with typed recognition', () {
+      final onEvent = parser.parseLine('ACK:SEC:1');
+      expect(onEvent, isA<CommandAck>());
+      final onAck = onEvent as CommandAck;
+      expect(onAck.command, 'SEC:1');
+      expect(onAck.isSecurityMode, isTrue);
+      expect(onAck.isBuzzer, isFalse);
+      expect(onAck.isLamp, isFalse);
+      expect(onAck.targetSecurityState, isTrue);
+      expect(onAck.targetBuzzerState, isNull);
+      expect(onAck.isRecognized, isTrue);
+      expect(onAck, equals(const CommandAck.securityMode(true)));
+
+      final offEvent = parser.parseLine('ACK:SEC:0');
+      expect(offEvent, isA<CommandAck>());
+      final offAck = offEvent as CommandAck;
+      expect(offAck.command, 'SEC:0');
+      expect(offAck.isSecurityMode, isTrue);
+      expect(offAck.targetSecurityState, isFalse);
+      expect(offAck.isRecognized, isTrue);
+      expect(offAck, equals(const CommandAck.securityMode(false)));
+    });
+
+    test('parses ACK:BUZZER:1 and ACK:BUZZER:0 with typed recognition', () {
+      final onEvent = parser.parseLine('ACK:BUZZER:1');
+      expect(onEvent, isA<CommandAck>());
+      final onAck = onEvent as CommandAck;
+      expect(onAck.command, 'BUZZER:1');
+      expect(onAck.isBuzzer, isTrue);
+      expect(onAck.isSecurityMode, isFalse);
+      expect(onAck.targetBuzzerState, isTrue);
+      expect(onAck.targetSecurityState, isNull);
+      expect(onAck.isRecognized, isTrue);
+      expect(onAck, equals(const CommandAck.buzzer(true)));
+
+      final offEvent = parser.parseLine('ACK:BUZZER:0');
+      expect(offEvent, isA<CommandAck>());
+      final offAck = offEvent as CommandAck;
+      expect(offAck.command, 'BUZZER:0');
+      expect(offAck.isBuzzer, isTrue);
+      expect(offAck.targetBuzzerState, isFalse);
+      expect(offAck.isRecognized, isTrue);
+      expect(offAck, equals(const CommandAck.buzzer(false)));
+    });
+
+    test('parses ACK:SEC:2 and ACK:BUZZER:2 as unrecognized ACKs', () {
+      final secBad = parser.parseLine('ACK:SEC:2') as CommandAck;
+      expect(secBad.command, 'SEC:2');
+      expect(secBad.isSecurityMode, isFalse);
+      expect(secBad.targetSecurityState, isNull);
+      expect(secBad.isRecognized, isFalse);
+
+      final buzzerBad = parser.parseLine('ACK:BUZZER:2') as CommandAck;
+      expect(buzzerBad.command, 'BUZZER:2');
+      expect(buzzerBad.isBuzzer, isFalse);
+      expect(buzzerBad.targetBuzzerState, isNull);
+      expect(buzzerBad.isRecognized, isFalse);
     });
 
     test('parses generic or arbitrary non-empty ACK commands', () {
@@ -223,6 +302,13 @@ void main() {
       expect(parser.parseLine('ALARM:2'), isA<UnknownFrame>());
     });
 
+    test('SEC:2 and BUZZER:2 (out of bounds flags) return UnknownFrame', () {
+      expect(parser.parseLine('SEC:2'), isA<UnknownFrame>());
+      expect(parser.parseLine('BUZZER:2'), isA<UnknownFrame>());
+      expect(parser.parseLine('SEC:abc'), isA<UnknownFrame>());
+      expect(parser.parseLine('BUZZER:'), isA<UnknownFrame>());
+    });
+
     test('LIMIT:abc and negative limit return UnknownFrame', () {
       expect(parser.parseLine('LIMIT:abc'), isA<UnknownFrame>());
       expect(parser.parseLine('LIMIT:-5'), isA<UnknownFrame>());
@@ -292,6 +378,14 @@ void main() {
       expect(ProtocolCommands.setPlug(true), 'PLUG:1');
       expect(ProtocolCommands.setPlug(false), 'PLUG:0');
       expect(ProtocolCommands.setLimit(25), 'LIMIT:25');
+      expect(ProtocolCommands.securityOn, 'SEC:1');
+      expect(ProtocolCommands.securityOff, 'SEC:0');
+      expect(ProtocolCommands.buzzerOn, 'BUZZER:1');
+      expect(ProtocolCommands.buzzerOff, 'BUZZER:0');
+      expect(ProtocolCommands.setSecurityMode(true), 'SEC:1');
+      expect(ProtocolCommands.setSecurityMode(false), 'SEC:0');
+      expect(ProtocolCommands.setBuzzer(true), 'BUZZER:1');
+      expect(ProtocolCommands.setBuzzer(false), 'BUZZER:0');
       expect(ProtocolCommands.statusQuery, 'STATUS?');
     });
 
@@ -315,6 +409,12 @@ void main() {
       expect(ProtocolCommands.isRecognizedCommand('PLUG:1'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('PLUG:0'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('LIMIT:42'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('SEC:1'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('SEC:0'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('SEC:2'), isFalse);
+      expect(ProtocolCommands.isRecognizedCommand('BUZZER:1'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('BUZZER:0'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('BUZZER:2'), isFalse);
       expect(ProtocolCommands.isRecognizedCommand('STATUS?'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('INVALID'), isFalse);
     });
@@ -361,7 +461,37 @@ void main() {
     test('CommandAck value equality', () {
       expect(const CommandAck('LAMP:1'), equals(const CommandAck.lamp(true)));
       expect(const CommandAck('PLUG:0'), equals(const CommandAck.plug(false)));
+      expect(const CommandAck('SEC:1'), equals(const CommandAck.securityMode(true)));
+      expect(const CommandAck('BUZZER:0'), equals(const CommandAck.buzzer(false)));
       expect(CommandAck.limit(30), equals(const CommandAck('LIMIT:30')));
+    });
+
+    test('SecurityModeStateChanged and BuzzerStateChanged value equality', () {
+      expect(
+        const SecurityModeStateChanged(true),
+        equals(const SecurityModeStateChanged(true)),
+      );
+      expect(
+        const SecurityModeStateChanged(true).hashCode,
+        equals(const SecurityModeStateChanged(true).hashCode),
+      );
+      expect(
+        const SecurityModeStateChanged(true),
+        isNot(equals(const SecurityModeStateChanged(false))),
+      );
+
+      expect(
+        const BuzzerStateChanged(true),
+        equals(const BuzzerStateChanged(true)),
+      );
+      expect(
+        const BuzzerStateChanged(true).hashCode,
+        equals(const BuzzerStateChanged(true).hashCode),
+      );
+      expect(
+        const BuzzerStateChanged(true),
+        isNot(equals(const BuzzerStateChanged(false))),
+      );
     });
 
     test('UnknownFrame value equality', () {

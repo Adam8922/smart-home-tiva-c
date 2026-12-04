@@ -35,6 +35,18 @@ class ApplianceState {
   /// Whether an outbound temperature limit update command is currently in flight awaiting ACK.
   final bool isLimitInFlight;
 
+  /// Whether Security Mode is currently armed on the hardware controller.
+  final bool isSecurityModeEnabled;
+
+  /// Whether an outbound Security Mode command is currently in flight awaiting ACK.
+  final bool isSecurityModeInFlight;
+
+  /// Whether the hardware buzzer is currently active.
+  final bool isBuzzerActive;
+
+  /// Whether an outbound buzzer command is currently in flight awaiting ACK.
+  final bool isBuzzerInFlight;
+
   /// Current lifecycle status of the Bluetooth serial connection.
   final ConnectionStatus connectionStatus;
 
@@ -52,6 +64,10 @@ class ApplianceState {
     this.isPlugOn = false,
     this.isPlugInFlight = false,
     this.isLimitInFlight = false,
+    this.isSecurityModeEnabled = false,
+    this.isSecurityModeInFlight = false,
+    this.isBuzzerActive = false,
+    this.isBuzzerInFlight = false,
     this.connectionStatus = ConnectionStatus.disconnected,
     this.errorMessage,
   });
@@ -68,6 +84,10 @@ class ApplianceState {
         isPlugOn = false,
         isPlugInFlight = false,
         isLimitInFlight = false,
+        isSecurityModeEnabled = false,
+        isSecurityModeInFlight = false,
+        isBuzzerActive = false,
+        isBuzzerInFlight = false,
         connectionStatus = ConnectionStatus.disconnected,
         errorMessage = null;
 
@@ -76,7 +96,11 @@ class ApplianceState {
 
   /// Whether any outbound command is currently awaiting confirmation.
   bool get isAnyInFlight =>
-      isLampInFlight || isPlugInFlight || isLimitInFlight;
+      isLampInFlight ||
+      isPlugInFlight ||
+      isLimitInFlight ||
+      isSecurityModeInFlight ||
+      isBuzzerInFlight;
 
   /// Creates a copy of this state with the given fields replaced by new values.
   ///
@@ -92,6 +116,10 @@ class ApplianceState {
     bool? isPlugOn,
     bool? isPlugInFlight,
     bool? isLimitInFlight,
+    bool? isSecurityModeEnabled,
+    bool? isSecurityModeInFlight,
+    bool? isBuzzerActive,
+    bool? isBuzzerInFlight,
     ConnectionStatus? connectionStatus,
     String? errorMessage,
     bool clearError = false,
@@ -107,6 +135,12 @@ class ApplianceState {
       isPlugOn: isPlugOn ?? this.isPlugOn,
       isPlugInFlight: isPlugInFlight ?? this.isPlugInFlight,
       isLimitInFlight: isLimitInFlight ?? this.isLimitInFlight,
+      isSecurityModeEnabled:
+          isSecurityModeEnabled ?? this.isSecurityModeEnabled,
+      isSecurityModeInFlight:
+          isSecurityModeInFlight ?? this.isSecurityModeInFlight,
+      isBuzzerActive: isBuzzerActive ?? this.isBuzzerActive,
+      isBuzzerInFlight: isBuzzerInFlight ?? this.isBuzzerInFlight,
       connectionStatus: connectionStatus ?? this.connectionStatus,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -127,6 +161,10 @@ class ApplianceState {
           isPlugOn == other.isPlugOn &&
           isPlugInFlight == other.isPlugInFlight &&
           isLimitInFlight == other.isLimitInFlight &&
+          isSecurityModeEnabled == other.isSecurityModeEnabled &&
+          isSecurityModeInFlight == other.isSecurityModeInFlight &&
+          isBuzzerActive == other.isBuzzerActive &&
+          isBuzzerInFlight == other.isBuzzerInFlight &&
           connectionStatus == other.connectionStatus &&
           errorMessage == other.errorMessage;
 
@@ -142,11 +180,15 @@ class ApplianceState {
         isPlugOn,
         isPlugInFlight,
         isLimitInFlight,
+        isSecurityModeEnabled,
+        isSecurityModeInFlight,
+        isBuzzerActive,
+        isBuzzerInFlight,
         connectionStatus,
         errorMessage,
       );
 
   @override
   String toString() =>
-      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, status: $connectionStatus, error: $errorMessage)';
+      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), status: $connectionStatus, error: $errorMessage)';
 }

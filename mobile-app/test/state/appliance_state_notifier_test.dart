@@ -34,6 +34,10 @@ void main() {
       expect(state.isPlugOn, isFalse);
       expect(state.isPlugInFlight, isFalse);
       expect(state.isLimitInFlight, isFalse);
+      expect(state.isSecurityModeEnabled, isFalse);
+      expect(state.isSecurityModeInFlight, isFalse);
+      expect(state.isBuzzerActive, isFalse);
+      expect(state.isBuzzerInFlight, isFalse);
       expect(state.isAnyInFlight, isFalse);
       expect(state.errorMessage, isNull);
       expect(notifier.queueLength, 0);
@@ -49,6 +53,10 @@ void main() {
 
       final limitResult = await notifier.setLimit(25);
       expect(limitResult, isFalse);
+
+      final secResult = await notifier.setSecurityMode(true);
+      expect(secResult, isFalse);
+      expect(notifier.state.errorMessage, contains('not connected'));
 
       final syncResult = await notifier.syncStatus();
       expect(syncResult, isFalse);
@@ -888,6 +896,156 @@ void main() {
       expect(notifier.state.isLampInFlight, isFalse);
       expect(notifier.state.isPlugInFlight, isFalse);
       expect(notifier.state.errorMessage, 'Disconnected from device.');
+    });
+  });
+
+  group('ApplianceStateNotifier - Security Mode & Protocol Sync', () {
+    late MockBluetoothTransport transport;
+    late ApplianceStateNotifier notifier;
+
+    Future<void> connectWithSnapshot({
+      bool includeSecurity = true,
+      bool sec = false,
+      bool buzzer = false,
+    }) async {
+      final connectFuture = notifier.connect('00:11:22:33:44:55');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:24.0',
+        'LIMIT:30',
+        'ALARM:0',
+        if (includeSecurity) 'SEC:${sec ? 1 : 0}',
+        if (includeSecurity) 'BUZZER:${buzzer ? 1 : 0}',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+    }
+
+    setUp(() {
+      transport = MockBluetoothTransport();
+      notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 50),
+        syncTimeout: const Duration(milliseconds: 200),
+      );
+    });
+
+    tearDown(() async {
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    test('STATUS? completes immediately without SEC/BUZZER from older firmware', () async {
+      final stopwatch = Stopwatch()..start();
+      await connectWithSnapshot(includeSecurity: false);
+      stopwatch.stop();
+
+      expect(notifier.state.connectionStatus, ConnectionStatus.connected);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+      expect(stopwatch.elapsedMilliseconds, lessThan(150));
+    });
+
+    test('STATUS? hydrates optional SEC and BUZZER and treats hardware as authoritative on reconnect', () async {
+      await connectWithSnapshot(includeSecurity: true, sec: true, buzzer: true);
+
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(notifier.state.isBuzzerActive, isTrue);
+
+      await notifier.disconnect();
+      // Last-known values remain displayed while disconnected
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(notifier.state.isBuzzerActive, isTrue);
+
+      // Reconnect with hardware reporting disarmed & buzzer off
+      await connectWithSnapshot(includeSecurity: true, sec: false, buzzer: false);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+    });
+
+    test('setSecurityMode(true/false) updates state pessimistically on ACK and clears buzzer on disarm', () async {
+      await connectWithSnapshot(includeSecurity: true, sec: false, buzzer: false);
+
+      // Arm
+      final armFuture = notifier.setSecurityMode(true);
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+      expect(notifier.state.isAnyInFlight, isTrue);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(transport.sentLines, ['SEC:1']);
+
+      transport.emitIncomingLine('ACK:SEC:1');
+      expect(await armFuture, isTrue);
+      expect(notifier.state.isSecurityModeInFlight, isFalse);
+      expect(notifier.state.isAnyInFlight, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+
+      // Seed active buzzer via telemetry, then disarm
+      transport.emitIncomingLine('BUZZER:1');
+      expect(notifier.state.isBuzzerActive, isTrue);
+
+      final disarmFuture = notifier.setSecurityMode(false);
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(transport.sentLines, ['SEC:1', 'SEC:0']);
+
+      transport.emitIncomingLine('ACK:SEC:0');
+      expect(await disarmFuture, isTrue);
+      expect(notifier.state.isSecurityModeInFlight, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+    });
+
+    test('setSecurityMode rolls back in-flight flag and sets error on ACK timeout', () async {
+      await connectWithSnapshot(includeSecurity: true, sec: false, buzzer: false);
+
+      final armFuture = notifier.setSecurityMode(true);
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+
+      final result = await armFuture;
+      expect(result, isFalse);
+      expect(notifier.state.isSecurityModeInFlight, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.errorMessage, 'Command timed out: SEC:1');
+    });
+
+    test('unsolicited SEC and BUZZER telemetry is guarded by !is*InFlight', () async {
+      await connectWithSnapshot(includeSecurity: true, sec: false, buzzer: false);
+
+      // When not in flight, unsolicited SEC:1 and BUZZER:1 update state
+      transport.emitIncomingLine('SEC:1');
+      transport.emitIncomingLine('BUZZER:1');
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(notifier.state.isBuzzerActive, isTrue);
+
+      // While SEC command is in flight, unsolicited SEC:0 is ignored
+      final disarmFuture = notifier.setSecurityMode(false);
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+
+      transport.emitIncomingLine('SEC:0');
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+
+      transport.emitIncomingLine('ACK:SEC:0');
+      expect(await disarmFuture, isTrue);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(notifier.state.isBuzzerActive, isFalse);
+    });
+
+    test('disconnect resets isSecurityModeInFlight when command is pending', () async {
+      await connectWithSnapshot(includeSecurity: true, sec: false, buzzer: false);
+
+      final armFuture = notifier.setSecurityMode(true);
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+      expect(notifier.state.isAnyInFlight, isTrue);
+
+      await notifier.disconnect();
+      expect(await armFuture, isFalse);
+      expect(notifier.state.isSecurityModeInFlight, isFalse);
+      expect(notifier.state.isBuzzerInFlight, isFalse);
+      expect(notifier.state.isAnyInFlight, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
     });
   });
 }

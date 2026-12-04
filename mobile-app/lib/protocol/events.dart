@@ -91,6 +91,14 @@ class CommandAck extends ApplianceEvent {
   /// Convenience constructor for power plug relay ACK.
   const CommandAck.plug(bool state) : command = state ? 'PLUG:1' : 'PLUG:0';
 
+  /// Convenience constructor for Security Mode ACK.
+  const CommandAck.securityMode(bool state)
+      : command = state ? 'SEC:1' : 'SEC:0';
+
+  /// Convenience constructor for hardware buzzer ACK.
+  const CommandAck.buzzer(bool state)
+      : command = state ? 'BUZZER:1' : 'BUZZER:0';
+
   /// Convenience constructor for temperature limit ACK.
   CommandAck.limit(int limit) : command = 'LIMIT:$limit';
 
@@ -99,6 +107,12 @@ class CommandAck extends ApplianceEvent {
 
   /// Returns true if this acknowledgement corresponds to a power plug relay command.
   bool get isPlug => command == 'PLUG:1' || command == 'PLUG:0';
+
+  /// Returns true if this acknowledgement corresponds to a Security Mode command.
+  bool get isSecurityMode => command == 'SEC:1' || command == 'SEC:0';
+
+  /// Returns true if this acknowledgement corresponds to a buzzer command.
+  bool get isBuzzer => command == 'BUZZER:1' || command == 'BUZZER:0';
 
   /// Returns true if this acknowledgement corresponds to a limit update command.
   bool get isLimit => RegExp(r'^LIMIT:[0-9]+$').hasMatch(command);
@@ -111,6 +125,20 @@ class CommandAck extends ApplianceEvent {
     return null;
   }
 
+  /// Returns target Security Mode boolean state if this is a SEC command, or null otherwise.
+  bool? get targetSecurityState {
+    if (command == 'SEC:1') return true;
+    if (command == 'SEC:0') return false;
+    return null;
+  }
+
+  /// Returns target buzzer boolean state if this is a BUZZER command, or null otherwise.
+  bool? get targetBuzzerState {
+    if (command == 'BUZZER:1') return true;
+    if (command == 'BUZZER:0') return false;
+    return null;
+  }
+
   /// Returns target temperature limit integer if this is a limit command, or null otherwise.
   int? get targetLimit {
     final match = RegExp(r'^LIMIT:([0-9]+)$').firstMatch(command);
@@ -120,8 +148,9 @@ class CommandAck extends ApplianceEvent {
     return null;
   }
 
-  /// Returns true if this ACK matches one of the recognized commands (LAMP, PLUG, LIMIT).
-  bool get isRecognized => isLamp || isPlug || isLimit;
+  /// Returns true if this ACK matches one of the recognized commands (LAMP, PLUG, LIMIT, SEC, BUZZER).
+  bool get isRecognized =>
+      isLamp || isPlug || isLimit || isSecurityMode || isBuzzer;
 
   @override
   bool operator ==(Object other) =>
@@ -200,6 +229,46 @@ class PlugStateChanged extends ApplianceEvent {
 /// Alias for snapshot hydration compatibility.
 typedef LampStatusSnapshot = LampStateChanged;
 typedef PlugStatusSnapshot = PlugStateChanged;
+
+/// Security Mode armed/disarmed state report received from telemetry or status snapshot.
+class SecurityModeStateChanged extends ApplianceEvent {
+  final bool isEnabled;
+
+  const SecurityModeStateChanged(this.isEnabled);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SecurityModeStateChanged &&
+          runtimeType == other.runtimeType &&
+          isEnabled == other.isEnabled;
+
+  @override
+  int get hashCode => isEnabled.hashCode;
+
+  @override
+  String toString() => 'SecurityModeStateChanged(isEnabled: $isEnabled)';
+}
+
+/// Hardware buzzer active/inactive state report received from telemetry or status snapshot.
+class BuzzerStateChanged extends ApplianceEvent {
+  final bool isActive;
+
+  const BuzzerStateChanged(this.isActive);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BuzzerStateChanged &&
+          runtimeType == other.runtimeType &&
+          isActive == other.isActive;
+
+  @override
+  int get hashCode => isActive.hashCode;
+
+  @override
+  String toString() => 'BuzzerStateChanged(isActive: $isActive)';
+}
 
 /// Emitted when an inbound UART line does not conform to any known protocol grammar.
 /// Ensures resilient operation without throwing unhandled exceptions.
