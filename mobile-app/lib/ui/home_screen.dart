@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../state/appliance_state.dart';
 import '../state/appliance_state_notifier.dart';
 import '../state/connection_state.dart';
@@ -15,11 +16,7 @@ class HomeScreen extends StatefulWidget {
   final int initialIndex;
   final SpeechToTextService? speechService;
 
-  const HomeScreen({
-    super.key,
-    this.initialIndex = 0,
-    this.speechService,
-  });
+  const HomeScreen({super.key, this.initialIndex = 0, this.speechService});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -103,7 +100,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           'Smart home',
           key: Key('app_bar_title'),
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 30,
+            color: AppTheme.primarySeed,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.3,
           ),
@@ -124,15 +122,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget _buildBottomBar(BuildContext context) {
     final controller = _voiceController;
     if (controller == null) {
-      return _buildBottomBarWithState(context, const VoiceIdle(), enabled: false);
+      return _buildBottomBarWithState(
+        context,
+        const VoiceIdle(),
+        enabled: false,
+      );
     }
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) => _buildBottomBarWithState(
-        context,
-        controller.state,
-        enabled: true,
-      ),
+      builder: (context, _) =>
+          _buildBottomBarWithState(context, controller.state, enabled: true),
     );
   }
 
@@ -143,8 +142,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
-    final surfaceColor =
-        isLight ? AppTheme.lightSurface : theme.colorScheme.surface;
+    final surfaceColor = isLight
+        ? AppTheme.lightSurface
+        : theme.colorScheme.surface;
     final borderColor = isLight
         ? const Color(0xFFECEEF2)
         : theme.dividerColor.withValues(alpha: 0.2);
@@ -266,27 +266,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         backgroundColor = enabled
             ? (isLight ? AppTheme.primarySeed : colorScheme.primary)
             : (isLight
-                ? const Color(0xFFE8EAED)
-                : colorScheme.surfaceContainerHighest);
+                  ? const Color(0xFFE8EAED)
+                  : colorScheme.surfaceContainerHighest);
         foregroundColor = enabled
             ? (isLight ? AppTheme.lightSurface : colorScheme.onPrimary)
             : (isLight
-                ? AppTheme.lightSecondaryInk
-                : colorScheme.onSurfaceVariant);
+                  ? AppTheme.lightSecondaryInk
+                  : colorScheme.onSurfaceVariant);
       case VoiceListening():
         icon = Icons.mic;
         tooltip = 'Stop Listening';
-        backgroundColor =
-            isLight ? AppTheme.alarmActiveColor : colorScheme.error;
-        foregroundColor =
-            isLight ? AppTheme.lightSurface : colorScheme.onError;
+        backgroundColor = isLight
+            ? AppTheme.alarmActiveColor
+            : colorScheme.error;
+        foregroundColor = isLight ? AppTheme.lightSurface : colorScheme.onError;
       case VoicePendingExecution():
         icon = Icons.close;
         tooltip = 'Cancel';
-        backgroundColor =
-            isLight ? AppTheme.alarmActiveColor : colorScheme.error;
-        foregroundColor =
-            isLight ? AppTheme.lightSurface : colorScheme.onError;
+        backgroundColor = isLight
+            ? AppTheme.alarmActiveColor
+            : colorScheme.error;
+        foregroundColor = isLight ? AppTheme.lightSurface : colorScheme.onError;
     }
 
     return SizedBox(
@@ -302,10 +302,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           shadowColor: backgroundColor.withValues(alpha: 0.35),
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: enabled ? () => _voiceController?.onMicButtonPressed() : null,
-            child: Center(
-              child: Icon(icon, color: foregroundColor, size: 30),
-            ),
+            onTap: enabled
+                ? () => _voiceController?.onMicButtonPressed()
+                : null,
+            child: Center(child: Icon(icon, color: foregroundColor, size: 30)),
           ),
         ),
       ),
@@ -322,7 +322,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10.0),
       child: Tooltip(
-        message: 'Bluetooth Settings (${AppTheme.connectionStatusLabel(status)})',
+        message:
+            'Bluetooth Settings (${AppTheme.connectionStatusLabel(status)})',
         child: InkWell(
           key: const Key('app_bar_connection_badge'),
           borderRadius: BorderRadius.circular(16),

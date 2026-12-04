@@ -1,12 +1,15 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../protocol/events.dart';
 import '../state/appliance_state.dart';
 import '../state/appliance_state_notifier.dart';
 import 'app_scope.dart';
 import 'app_theme.dart';
 import 'door_logs_screen.dart';
+import 'smart_home_header.dart';
 import 'status_banners.dart';
 import 'temperature_threshold_screen.dart';
 
@@ -17,11 +20,7 @@ class ControlsSensorsScreen extends StatefulWidget {
   final ApplianceStateNotifier? notifier;
   final VoidCallback? onVibrate;
 
-  const ControlsSensorsScreen({
-    super.key,
-    this.notifier,
-    this.onVibrate,
-  });
+  const ControlsSensorsScreen({super.key, this.notifier, this.onVibrate});
 
   @override
   State<ControlsSensorsScreen> createState() => _ControlsSensorsScreenState();
@@ -95,39 +94,56 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
 
         return Scaffold(
           key: const Key('controls_sensors_screen'),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Persistent High-Visibility Alarm Alert Banner
-                if (state.isAlarmActive)
-                  const AlarmAlertBanner(
-                    margin: EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    padding: EdgeInsets.all(16),
-                    iconSize: 28,
-                    titleFontSize: 14,
-                    subtitleFontSize: 13,
-                    iconSpacing: 14,
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 16).clamp(
+                      0,
+                      double.infinity,
+                    ),
                   ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        height: 50,
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                      ),
+                      // 1. Persistent High-Visibility Alarm Alert Banner
+                      if (state.isAlarmActive)
+                        const AlarmAlertBanner(
+                          margin: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          padding: EdgeInsets.all(16),
+                          iconSize: 28,
+                          titleFontSize: 14,
+                          subtitleFontSize: 13,
+                          iconSpacing: 14,
+                        ),
 
-                // 2. Disconnected / Link Status Gating Banner
-                if (!state.canControl) _buildGatingBanner(context),
+                      // 2. Disconnected / Link Status Gating Banner
+                      if (!state.canControl) _buildGatingBanner(context),
 
-                // 3. DEVICES 2-Column Dashboard Grid
-                _buildDevicesSection(context, notifier, state),
+                      // 3. DEVICES 2-Column Dashboard Grid
+                      _buildDevicesSection(context, notifier, state),
 
-                // 4. Error Banner if present
-                if (state.errorMessage != null)
-                  AppErrorBanner(
-                    bannerKey: const Key('dashboard_error_banner'),
-                    message: state.errorMessage!,
-                    onDismiss: notifier.clearErrorMessage,
-                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    padding: const EdgeInsets.all(12),
+                      // 4. Error Banner if present
+                      if (state.errorMessage != null)
+                        AppErrorBanner(
+                          bannerKey: const Key('dashboard_error_banner'),
+                          message: state.errorMessage!,
+                          onDismiss: notifier.clearErrorMessage,
+                          margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          padding: const EdgeInsets.all(12),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              );
+            },
           ),
         );
       },
@@ -136,8 +152,9 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
 
   Widget _buildGatingBanner(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final foregroundColor =
-        isDark ? Colors.amber.shade300 : Colors.amber.shade900;
+    final foregroundColor = isDark
+        ? Colors.amber.shade300
+        : Colors.amber.shade900;
 
     return Container(
       key: const Key('disconnected_gating_banner'),
@@ -146,17 +163,11 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
       decoration: BoxDecoration(
         color: Colors.amber.shade900.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.amber.shade800.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: Colors.amber.shade800.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.link_off,
-            size: 22,
-            color: foregroundColor,
-          ),
+          Icon(Icons.link_off, size: 22, color: foregroundColor),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -178,39 +189,35 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     ApplianceStateNotifier notifier,
     ApplianceState state,
   ) {
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              'DEVICES',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-                color: theme.colorScheme.onSurfaceVariant,
+          // Smart Home header illustration built directly on top of the
+          // upper buttons (Room Temp & Door Contact)
+          Stack(
+            children: [
+              SmartHomeHeader(isAlarmActive: state.isAlarmActive),
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: SmartHomeHeader.headerHeight - 16,
+                ),
+                child: SizedBox(
+                  height: 164,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _buildTemperatureCard(context, notifier, state),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: _buildDoorCard(context, state)),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-          // Row 1: Room Temp & Door Contact
-          SizedBox(
-            height: 164,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _buildTemperatureCard(context, notifier, state),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildDoorCard(context, state),
-                ),
-              ],
-            ),
+            ],
           ),
           const SizedBox(height: 12),
           // Row 2: 220V Lamp (PA2) & Power Plug (PA3)
@@ -269,8 +276,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     final tempColor = state.isAlarmActive
         ? AppTheme.alarmActiveColor
         : (state.temperature != null
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurfaceVariant);
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant);
 
     return Container(
       key: const Key('temperature_card'),
@@ -300,11 +307,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Icon(
-                      Icons.thermostat,
-                      size: 26,
-                      color: tempColor,
-                    ),
+                    Icon(Icons.thermostat, size: 26, color: tempColor),
                     Icon(
                       Icons.chevron_right,
                       size: 18,
@@ -347,8 +350,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                       state.isAlarmActive
                           ? 'DANGER: OVER LIMIT'
                           : (state.temperature != null
-                              ? 'Normal range'
-                              : 'No data'),
+                                ? 'Normal range'
+                                : 'No data'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -374,8 +377,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     final doorBadgeColor = state.doorState == DoorState.open
         ? AppTheme.doorOpenColor
         : (state.doorState == DoorState.closed
-            ? AppTheme.doorClosedColor
-            : theme.colorScheme.onSurfaceVariant);
+              ? AppTheme.doorClosedColor
+              : theme.colorScheme.onSurfaceVariant);
 
     final doorBadgeText = state.doorState == DoorState.open
         ? 'OPEN'
@@ -384,8 +387,8 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     final doorBadgeIcon = state.doorState == DoorState.open
         ? Icons.door_sliding_outlined
         : (state.doorState == DoorState.closed
-            ? Icons.door_front_door
-            : Icons.help_outline);
+              ? Icons.door_front_door
+              : Icons.help_outline);
 
     return Container(
       key: const Key('door_status_card'),
@@ -509,7 +512,9 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
   }) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
-    final activeColor = isLight ? AppTheme.primarySeed : theme.colorScheme.primary;
+    final activeColor = isLight
+        ? AppTheme.primarySeed
+        : theme.colorScheme.primary;
     final mutedColor = theme.colorScheme.onSurfaceVariant;
 
     final decoration = isOn
@@ -541,11 +546,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      icon,
-                      size: 26,
-                      color: iconColor,
-                    ),
+                    Icon(icon, size: 26, color: iconColor),
                     const Spacer(),
                     if (isInFlight)
                       SizedBox(
@@ -576,10 +577,7 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
                       children: [
                         Text(
                           pinLabel,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: subColor,
-                          ),
+                          style: TextStyle(fontSize: 12, color: subColor),
                         ),
                         Text(
                           isOn ? 'ON' : 'OFF',
@@ -601,5 +599,4 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
       ),
     );
   }
-
 }
