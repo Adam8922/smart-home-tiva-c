@@ -88,6 +88,8 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       );
       _ownsNotifier = true;
     }
+
+    _scheduleRepository.attachNotifier(_notifier);
   }
 
   Future<void> _loadThemeMode() async {
@@ -121,11 +123,14 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   void _handleToggleMock(bool useMock) async {
     if (_useMock == useMock && _ownsNotifier) return;
 
+    _scheduleRepository.attachNotifier(null);
+
     // Disconnect and tear down active link
     await _notifier.disconnect();
     if (_ownsNotifier) {
       _notifier.dispose();
     }
+    if (!mounted) return;
 
     final newTransport = useMock
         ? MockBluetoothTransport(autoAck: true)
@@ -134,6 +139,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       transport: newTransport,
       doorLogRepository: _doorLogRepository,
     );
+    _scheduleRepository.attachNotifier(newNotifier);
 
     setState(() {
       _useMock = useMock;
@@ -145,6 +151,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
 
   @override
   void dispose() {
+    _scheduleRepository.attachNotifier(null);
     if (_ownsNotifier) {
       _notifier.dispose();
     }

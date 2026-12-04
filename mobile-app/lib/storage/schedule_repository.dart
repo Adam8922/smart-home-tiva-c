@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../state/appliance_state_notifier.dart';
 import 'scheduled_task.dart';
 
 /// Persistent repository for app-side one-shot countdown [ScheduledTask] items.
@@ -15,6 +16,7 @@ class ScheduleRepository extends ChangeNotifier {
   static const int maxCapacity = 50;
 
   final DateTime Function() _clock;
+  ApplianceStateNotifier? _notifier;
   SharedPreferences? _prefs;
   Future<void>? _initFuture;
   Timer? _ticker;
@@ -22,6 +24,7 @@ class ScheduleRepository extends ChangeNotifier {
   bool _disposed = false;
 
   final List<ScheduledTask> _tasks = [];
+  final Set<String> _dispatchingTaskIds = {};
   final StreamController<List<ScheduledTask>> _tasksController =
       StreamController<List<ScheduledTask>>.broadcast();
 
@@ -31,6 +34,11 @@ class ScheduleRepository extends ChangeNotifier {
     DateTime Function()? clock,
   })  : _prefs = preferences,
         _clock = clock ?? DateTime.now;
+
+  /// Binds or replaces the active [ApplianceStateNotifier] used to execute due tasks.
+  void attachNotifier(ApplianceStateNotifier? notifier) {
+    _notifier = notifier;
+  }
 
   /// Hydrates persisted tasks once (memoized across concurrent/repeated calls).
   Future<void> init([SharedPreferences? preferences]) {
@@ -196,13 +204,113 @@ class ScheduleRepository extends ChangeNotifier {
     }
     final hasPending = _tasks.any((t) => t.status == ScheduleStatus.pending);
     if (hasPending) {
-      _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!_disposed) {
-          notifyListeners();
-        }
-      });
+      _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
     } else {
       _stopTicker();
+    }
+  }
+
+  void _onTick() {
+    if (_disposed) return;
+
+    final now = _clock();
+    final dueTasks = _tasks
+        .where(
+          (t) =>
+              t.status == ScheduleStatus.pending &&
+              !_dispatchingTaskIds.contains(t.id) &&
+              !t.executeAt.isAfter(now),
+        )
+        .toList();
+
+    if (dueTasks.isEmpty) {
+      notifyListeners();
+      return;
+    }
+
+    final notifier = _notifier;
+    if (notifier == null || !notifier.state.canControl) {
+      for (final due in dueTasks) {
+        final idx = _tasks.indexWhere((t) => t.id == due.id);
+        if (idx != -1) {
+          _tasks[idx] = _tasks[idx].copyWith(
+            status: ScheduleStatus.failed,
+            failureReason: 'Bluetooth disconnected',
+          );
+        }
+      }
+      _syncTicker();
+      unawaited(_persist());
+      _emitChange();
+      return;
+    }
+
+    for (final due in dueTasks.reversed) {
+      _dispatchingTaskIds.add(due.id);
+      unawaited(_executeTask(due, notifier));
+    }
+    notifyListeners();
+  }
+
+  Future<void> _executeTask(
+    ScheduledTask task,
+    ApplianceStateNotifier notifier,
+  ) async {
+    var success = false;
+    String? failureReason;
+    try {
+      success = await _dispatchAction(notifier, task.action);
+      if (!success) {
+        failureReason = notifier.state.errorMessage ?? 'Command failed';
+      }
+    } catch (e) {
+      success = false;
+      failureReason = e.toString();
+    } finally {
+      _dispatchingTaskIds.remove(task.id);
+    }
+
+    if (_disposed) return;
+
+    final idx = _tasks.indexWhere((t) => t.id == task.id);
+    if (idx == -1) {
+      // Task was deleted while command was in flight awaiting ACK.
+      return;
+    }
+
+    final current = _tasks[idx];
+    if (current.status != ScheduleStatus.pending) {
+      return;
+    }
+
+    _tasks[idx] = current.copyWith(
+      status: success ? ScheduleStatus.completed : ScheduleStatus.failed,
+      failureReason: success ? null : (failureReason ?? 'Command failed'),
+      clearFailureReason: success,
+    );
+
+    _syncTicker();
+    await _persist();
+    if (!_disposed) {
+      _emitChange();
+    }
+  }
+
+  Future<bool> _dispatchAction(
+    ApplianceStateNotifier notifier,
+    ScheduleAction action,
+  ) {
+    switch (action) {
+      case ScheduleAction.lampOn:
+        return notifier.setLamp(true);
+      case ScheduleAction.lampOff:
+        return notifier.setLamp(false);
+      case ScheduleAction.plugOn:
+        return notifier.setPlug(true);
+      case ScheduleAction.plugOff:
+        return notifier.setPlug(false);
+      case ScheduleAction.closeAll:
+        return notifier.closeAll();
     }
   }
 
@@ -268,6 +376,8 @@ class ScheduleRepository extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _notifier = null;
+    _dispatchingTaskIds.clear();
     _stopTicker();
     _tasksController.close();
     super.dispose();
