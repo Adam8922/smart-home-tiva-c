@@ -17,6 +17,7 @@ class HomeAppliancesApp extends StatefulWidget {
   final BluetoothTransport? initialTransport;
   final ApplianceStateNotifier? initialNotifier;
   final DoorLogRepository? initialDoorLogRepository;
+  final ScheduleRepository? initialScheduleRepository;
   final SpeechToTextService? initialSpeechService;
   final bool initialUseMock;
 
@@ -25,6 +26,7 @@ class HomeAppliancesApp extends StatefulWidget {
     this.initialTransport,
     this.initialNotifier,
     this.initialDoorLogRepository,
+    this.initialScheduleRepository,
     this.initialSpeechService,
     this.initialUseMock = true,
   });
@@ -38,10 +40,12 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   late BluetoothTransport _transport;
   late ApplianceStateNotifier _notifier;
   late DoorLogRepository _doorLogRepository;
+  late ScheduleRepository _scheduleRepository;
   late SpeechToTextService _speechService;
   ThemeMode _themeMode = ThemeMode.system;
   bool _ownsNotifier = false;
   bool _ownsDoorLogRepository = false;
+  bool _ownsScheduleRepository = false;
 
   static const String _themeModePrefKey = 'app_theme_mode';
 
@@ -63,6 +67,15 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       _doorLogRepository = DoorLogRepository();
       _doorLogRepository.init();
       _ownsDoorLogRepository = true;
+    }
+
+    if (widget.initialScheduleRepository != null) {
+      _scheduleRepository = widget.initialScheduleRepository!;
+      _ownsScheduleRepository = false;
+    } else {
+      _scheduleRepository = ScheduleRepository();
+      _scheduleRepository.init();
+      _ownsScheduleRepository = true;
     }
 
     if (widget.initialNotifier != null) {
@@ -138,6 +151,9 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
     if (_ownsDoorLogRepository) {
       _doorLogRepository.dispose();
     }
+    if (_ownsScheduleRepository) {
+      _scheduleRepository.dispose();
+    }
     super.dispose();
   }
 
@@ -147,6 +163,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       notifier: _notifier,
       transport: _transport,
       doorLogRepository: _doorLogRepository,
+      scheduleRepository: _scheduleRepository,
       speechService: _speechService,
       isMockTransport: _useMock || _transport is MockBluetoothTransport,
       onToggleMockTransport: _handleToggleMock,

@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import '../protocol/events.dart';
 import '../state/appliance_state.dart';
 import '../state/appliance_state_notifier.dart';
+import '../storage/schedule_repository.dart';
 import 'app_scope.dart';
 import 'app_theme.dart';
 import 'door_logs_screen.dart';
+import 'schedule_screen.dart';
 import 'smart_home_header.dart';
 import 'status_banners.dart';
 import 'temperature_threshold_screen.dart';
@@ -29,6 +31,7 @@ class ControlsSensorsScreen extends StatefulWidget {
 class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
   StreamSubscription<bool>? _alarmSubscription;
   ApplianceStateNotifier? _subscribedNotifier;
+  ScheduleRepository? _fallbackScheduleRepository;
 
   @override
   void didChangeDependencies() {
@@ -77,9 +80,20 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
     return appScope!.notifier;
   }
 
+  ScheduleRepository _resolveScheduleRepository(BuildContext context) {
+    final repo = AppScope.maybeOf(context)?.scheduleRepository;
+    if (repo != null) return repo;
+    if (_fallbackScheduleRepository == null) {
+      _fallbackScheduleRepository = ScheduleRepository();
+      _fallbackScheduleRepository!.init().catchError((_) {});
+    }
+    return _fallbackScheduleRepository!;
+  }
+
   @override
   void dispose() {
     _alarmSubscription?.cancel();
+    _fallbackScheduleRepository?.dispose();
     super.dispose();
   }
 
@@ -262,8 +276,114 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          // Row 3: Full-width Scheduling Card
+          _buildSchedulingCard(context),
         ],
       ),
+    );
+  }
+
+  Widget _buildSchedulingCard(BuildContext context) {
+    final repo = _resolveScheduleRepository(context);
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final activeAccent = isLight
+        ? AppTheme.primarySeed
+        : theme.colorScheme.primary;
+
+    return ListenableBuilder(
+      listenable: repo,
+      builder: (context, _) {
+        final pendingCount = repo.pendingCount;
+        final shortest = repo.shortestRemainingDuration;
+        final hasActive = pendingCount > 0 && shortest != null;
+        final summaryText = hasActive
+            ? '$pendingCount active • Next in ${ScheduleRepository.formatDuration(shortest)}'
+            : 'No active schedules';
+
+        return Container(
+          key: const Key('scheduling_card'),
+          decoration: AppTheme.cardDecoration(context),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ScheduleScreen(repository: repo),
+                  ),
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: (hasActive
+                                ? activeAccent
+                                : theme.colorScheme.onSurfaceVariant)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.schedule,
+                        size: 24,
+                        color: hasActive
+                            ? activeAccent
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Scheduling',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            summaryText,
+                            key: const Key('scheduling_card_summary'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: hasActive
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: hasActive
+                                  ? activeAccent
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
