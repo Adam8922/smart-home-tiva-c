@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:mobile_app/state/state.dart';
 import 'package:mobile_app/storage/schedule_repository.dart';
 import 'package:mobile_app/storage/scheduled_task.dart';
+import 'package:mobile_app/transport/mock_bluetooth_transport.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -561,6 +563,323 @@ void main() {
 
       await tester.pump(const Duration(seconds: 3));
       expect(notifications, 0);
+    });
+  });
+
+  group('ScheduleRepository - Live Execution', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    testWidgets(
+        'marks due task Failed ("Bluetooth disconnected") when no notifier is attached or !canControl',
+        (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime.utc(2026, 12, 4, 12, 0, 0);
+      final repo = ScheduleRepository(preferences: prefs, clock: () => now);
+      await repo.init();
+
+      // 1. No notifier attached
+      final t1 = await repo.createSchedule(
+        action: ScheduleAction.lampOn,
+        durationSeconds: 2,
+      );
+      now = now.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+
+      expect(repo.getTasks().first.id, t1.id);
+      expect(repo.getTasks().first.status, ScheduleStatus.failed);
+      expect(repo.getTasks().first.failureReason, 'Bluetooth disconnected');
+
+      // 2. Notifier attached, but disconnected (!canControl)
+      final transport = MockBluetoothTransport(autoAck: true);
+      final notifier = ApplianceStateNotifier(transport: transport);
+      repo.attachNotifier(notifier);
+
+      final t2 = await repo.createSchedule(
+        action: ScheduleAction.plugOn,
+        durationSeconds: 2,
+      );
+      now = now.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+
+      final updatedT2 = repo.getTasks().firstWhere((t) => t.id == t2.id);
+      expect(updatedT2.status, ScheduleStatus.failed);
+      expect(updatedT2.failureReason, 'Bluetooth disconnected');
+      expect(transport.sentLines, isEmpty);
+
+      repo.dispose();
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    testWidgets(
+        'connected due tasks dispatch setLamp, setPlug, and closeAll (including already-off) and transition to Completed',
+        (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime.utc(2026, 12, 4, 12, 0, 0);
+      final transport = MockBluetoothTransport(autoAck: true);
+      final notifier = ApplianceStateNotifier(transport: transport);
+      await notifier.connect('00:14:03:05:5A:B1');
+      transport.clearSentLines();
+
+      final repo = ScheduleRepository(preferences: prefs, clock: () => now);
+      await repo.init();
+      repo.attachNotifier(notifier);
+
+      // Lamp ON
+      final lampOnTask = await repo.createSchedule(
+        action: ScheduleAction.lampOn,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(
+        repo.getTasks().firstWhere((t) => t.id == lampOnTask.id).status,
+        ScheduleStatus.completed,
+      );
+      expect(notifier.state.isLampOn, isTrue);
+      expect(transport.sentLines, ['LAMP:1']);
+
+      // Plug ON
+      transport.clearSentLines();
+      final plugOnTask = await repo.createSchedule(
+        action: ScheduleAction.plugOn,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(
+        repo.getTasks().firstWhere((t) => t.id == plugOnTask.id).status,
+        ScheduleStatus.completed,
+      );
+      expect(notifier.state.isPlugOn, isTrue);
+      expect(transport.sentLines, ['PLUG:1']);
+
+      // Close All while both Lamp and Plug are ON
+      transport.clearSentLines();
+      final closeAllActiveTask = await repo.createSchedule(
+        action: ScheduleAction.closeAll,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(
+        repo.getTasks().firstWhere((t) => t.id == closeAllActiveTask.id).status,
+        ScheduleStatus.completed,
+      );
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(transport.sentLines, ['LAMP:0', 'PLUG:0']);
+
+      // Close All when both Lamp and Plug are ALREADY OFF -> succeeds without wire commands
+      transport.clearSentLines();
+      final closeAllAlreadyOffTask = await repo.createSchedule(
+        action: ScheduleAction.closeAll,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      final finishedCloseAll =
+          repo.getTasks().firstWhere((t) => t.id == closeAllAlreadyOffTask.id);
+      expect(finishedCloseAll.status, ScheduleStatus.completed);
+      expect(finishedCloseAll.failureReason, isNull);
+      expect(transport.sentLines, isEmpty);
+
+      // Lamp OFF & Plug OFF explicitly
+      await notifier.setLamp(true);
+      await notifier.setPlug(true);
+      transport.clearSentLines();
+
+      final lampOffTask = await repo.createSchedule(
+        action: ScheduleAction.lampOff,
+        durationSeconds: 1,
+      );
+      final plugOffTask = await repo.createSchedule(
+        action: ScheduleAction.plugOff,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+
+      expect(
+        repo.getTasks().firstWhere((t) => t.id == lampOffTask.id).status,
+        ScheduleStatus.completed,
+      );
+      expect(
+        repo.getTasks().firstWhere((t) => t.id == plugOffTask.id).status,
+        ScheduleStatus.completed,
+      );
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(transport.sentLines, containsAll(['LAMP:0', 'PLUG:0']));
+
+      // Verify persisted completion
+      final repo2 = ScheduleRepository(preferences: prefs, clock: () => now);
+      await repo2.init();
+      expect(
+        repo2.getTasks().every((t) => t.status == ScheduleStatus.completed),
+        isTrue,
+      );
+
+      repo.dispose();
+      repo2.dispose();
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    testWidgets(
+        'active-dispatch guard prevents duplicate execution across ticks and ACK timeout transitions task to Failed',
+        (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime.utc(2026, 12, 4, 12, 0, 0);
+      final transport = MockBluetoothTransport(autoAck: false);
+      final notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(milliseconds: 2500),
+      );
+      final connectFuture = notifier.connect('00:14:03:05:5A:B1');
+      await tester.pump();
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:25.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+
+      final repo = ScheduleRepository(preferences: prefs, clock: () => now);
+      await repo.init();
+      repo.attachNotifier(notifier);
+
+      final task = await repo.createSchedule(
+        action: ScheduleAction.lampOn,
+        durationSeconds: 2,
+      );
+
+      // Tick 1: t = 1s (not due yet)
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(transport.sentLines, isEmpty);
+      expect(repo.getTasks().single.status, ScheduleStatus.pending);
+
+      // Tick 2: t = 2s (due -> dispatches LAMP:1 once, awaits ACK)
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(transport.sentLines, ['LAMP:1']);
+      expect(repo.getTasks().single.status, ScheduleStatus.pending);
+
+      // Tick 3: t = 3s (still awaiting 2.5s ACK -> guard prevents duplicate send)
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(transport.sentLines, ['LAMP:1']);
+      expect(repo.getTasks().single.status, ScheduleStatus.pending);
+
+      // Advance past 2.5s command timeout -> task transitions to Failed
+      now = now.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+
+      final failedTask = repo.getTasks().firstWhere((t) => t.id == task.id);
+      expect(failedTask.status, ScheduleStatus.failed);
+      expect(failedTask.failureReason, 'Command timed out: LAMP:1');
+      expect(transport.sentLines, ['LAMP:1']);
+
+      repo.dispose();
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    testWidgets(
+        'deleting a pending task mid-flight while awaiting ACK skips re-adding or updating on completion',
+        (tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime.utc(2026, 12, 4, 12, 0, 0);
+      final transport = MockBluetoothTransport(autoAck: false);
+      final notifier = ApplianceStateNotifier(
+        transport: transport,
+        commandTimeout: const Duration(seconds: 5),
+      );
+      final connectFuture = notifier.connect('00:14:03:05:5A:B1');
+      await tester.pump();
+      transport.emitIncomingLines([
+        'LAMP:0',
+        'PLUG:0',
+        'DOOR:CLOSED',
+        'TEMP:25.0',
+        'LIMIT:30',
+        'ALARM:0',
+      ]);
+      await connectFuture;
+      transport.clearSentLines();
+
+      final repo = ScheduleRepository(preferences: prefs, clock: () => now);
+      await repo.init();
+      repo.attachNotifier(notifier);
+
+      // Case A: deleted mid-flight, then ACK arrives
+      final t1 = await repo.createSchedule(
+        action: ScheduleAction.plugOn,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(transport.sentLines, ['PLUG:1']);
+      expect(repo.getTasks().length, 1);
+
+      await repo.deleteSchedule(t1.id);
+      expect(repo.getTasks(), isEmpty);
+
+      transport.emitIncomingLine('ACK:PLUG:1');
+      await tester.pump();
+      expect(repo.getTasks(), isEmpty);
+
+      // Case B: deleted mid-flight, then ACK times out
+      transport.clearSentLines();
+      final t2 = await repo.createSchedule(
+        action: ScheduleAction.lampOn,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(transport.sentLines, ['LAMP:1']);
+
+      await repo.deleteSchedule(t2.id);
+      expect(repo.getTasks(), isEmpty);
+
+      // Advance past commandTimeout
+      now = now.add(const Duration(seconds: 6));
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+      expect(repo.getTasks(), isEmpty);
+
+      // Verify SharedPreferences remains empty too
+      final repo2 = ScheduleRepository(preferences: prefs, clock: () => now);
+      await repo2.init();
+      expect(repo2.getTasks(), isEmpty);
+
+      repo.dispose();
+      repo2.dispose();
+      notifier.dispose();
+      await transport.dispose();
     });
   });
 }

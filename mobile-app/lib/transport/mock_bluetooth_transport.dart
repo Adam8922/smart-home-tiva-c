@@ -91,7 +91,12 @@ class MockBluetoothTransport implements BluetoothTransport {
     _sentLines.add(trimmed);
 
     if (autoAck) {
-      _handleAutoAck(trimmed);
+      // Yield a microtask so sequential queued commands (e.g. closeAll) do not
+      // trigger re-entrant events on the sync broadcast controller.
+      await Future<void>.value();
+      if (_isConnected && !_incomingController.isClosed) {
+        _handleAutoAck(trimmed);
+      }
     }
   }
 

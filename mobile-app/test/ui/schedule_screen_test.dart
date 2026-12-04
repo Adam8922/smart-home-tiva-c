@@ -455,4 +455,256 @@ void main() {
       repo.dispose();
     });
   });
+
+  group('HomeAppliancesApp - Live Schedule Execution & Transport Swap', () {
+    testWidgets(
+        'executes live Pending -> Completed for Lamp, Plug, and Close All (including already-off) and Pending -> Failed when disconnected',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime.utc(2026, 12, 4, 12, 0, 0);
+      final transport = MockBluetoothTransport(autoAck: true);
+      final notifier = ApplianceStateNotifier(transport: transport);
+      final scheduleRepo = ScheduleRepository(
+        preferences: prefs,
+        clock: () => now,
+      );
+      await scheduleRepo.init();
+
+      await tester.pumpWidget(
+        HomeAppliancesApp(
+          initialTransport: transport,
+          initialNotifier: notifier,
+          initialScheduleRepository: scheduleRepo,
+          initialSpeechService: _NoOpSpeechService(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Connect via notifier (mock autoAck)
+      await notifier.connect('00:14:03:05:5A:B1');
+      await tester.pumpAndSettle();
+
+      // Open ScheduleScreen from dashboard Scheduling card
+      final schedulingCard = find.byKey(const Key('scheduling_card'));
+      await tester.ensureVisible(schedulingCard);
+      await tester.pumpAndSettle();
+      await tester.tap(schedulingCard);
+      await tester.pumpAndSettle();
+
+      // 1. Create 2s Lamp ON schedule via UI form
+      await tester.tap(find.byKey(const Key('action_chip_lampOn')));
+      await tester.enterText(find.byKey(const Key('schedule_seconds_input')), '2');
+      await tester.pump();
+      expect(
+        tester
+            .widget<ElevatedButton>(find.byKey(const Key('create_schedule_button')))
+            .onPressed,
+        isNotNull,
+      );
+      await tester.ensureVisible(find.byKey(const Key('create_schedule_button')));
+      await tester.tap(find.byKey(const Key('create_schedule_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('schedule_screen')), findsOneWidget);
+      expect(scheduleRepo.getTasks().length, 1);
+      expect(find.text('PENDING'), findsOneWidget);
+      expect(find.text('00:00:02'), findsOneWidget);
+
+      now = now.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.text('COMPLETED'), findsOneWidget);
+      expect(notifier.state.isLampOn, isTrue);
+
+      // 2. Create 1s Plug ON schedule
+      await tester.tap(find.byKey(const Key('action_chip_plugOn')));
+      await tester.enterText(find.byKey(const Key('schedule_seconds_input')), '1');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('create_schedule_button')));
+      await tester.pumpAndSettle();
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isPlugOn, isTrue);
+
+      // 3. Create 1s Close All schedule (turns both off)
+      await tester.tap(find.byKey(const Key('action_chip_closeAll')));
+      await tester.enterText(find.byKey(const Key('schedule_seconds_input')), '1');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('create_schedule_button')));
+      await tester.pumpAndSettle();
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+
+      // 4. Create 1s Close All schedule while already off -> still Completed
+      await tester.tap(find.byKey(const Key('action_chip_closeAll')));
+      await tester.enterText(find.byKey(const Key('schedule_seconds_input')), '1');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('create_schedule_button')));
+      await tester.pumpAndSettle();
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(
+        scheduleRepo
+            .getTasks()
+            .where((t) => t.status == ScheduleStatus.completed)
+            .length,
+        4,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('schedule_item_0')),
+          matching: find.text('COMPLETED'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('PENDING'), findsNothing);
+
+      // 5. Disconnect and create 1s Lamp OFF schedule -> transitions to FAILED ("Bluetooth disconnected")
+      await notifier.disconnect();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('action_chip_lampOff')));
+      await tester.enterText(find.byKey(const Key('schedule_seconds_input')), '1');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('create_schedule_button')));
+      await tester.pumpAndSettle();
+
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('FAILED'), findsOneWidget);
+      expect(find.text('Bluetooth disconnected'), findsOneWidget);
+
+      scheduleRepo.dispose();
+      notifier.dispose();
+      await transport.dispose();
+    });
+
+    testWidgets(
+        'rebinds ScheduleRepository when toggling Mock/RFCOMM transport without calling disposed notifier',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var now = DateTime.utc(2026, 12, 4, 12, 0, 0);
+      final scheduleRepo = ScheduleRepository(
+        preferences: prefs,
+        clock: () => now,
+      );
+      await scheduleRepo.init();
+
+      await tester.pumpWidget(
+        HomeAppliancesApp(
+          initialScheduleRepository: scheduleRepo,
+          initialSpeechService: _NoOpSpeechService(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Capture the initial notifier created by HomeAppliancesApp
+      final initialScope = AppScope.of(
+        tester.element(find.byKey(const Key('home_screen'))),
+      );
+      final initialNotifier = initialScope.notifier;
+
+      // Create a pending schedule BEFORE swapping transports
+      await scheduleRepo.createSchedule(
+        action: ScheduleAction.plugOn,
+        durationSeconds: 5,
+      );
+      await tester.pumpAndSettle();
+
+      // Navigate to Bluetooth Settings and toggle Mock -> RFCOMM (disposes initialNotifier)
+      await tester.tap(find.byKey(const Key('app_bar_connection_badge')));
+      await tester.pumpAndSettle();
+
+      final toggleFinder = find.byKey(const Key('mock_transport_toggle'));
+      await tester.ensureVisible(toggleFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+
+      // Toggle RFCOMM -> Mock (creates a brand-new MockBluetoothTransport + ApplianceStateNotifier)
+      await tester.ensureVisible(toggleFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+
+      // Connect on the new Mock notifier via Bluetooth Settings UI
+      final connectBtnFinder = find.byKey(const Key('connect_button'));
+      await tester.ensureVisible(connectBtnFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(connectBtnFinder);
+      await tester.pumpAndSettle();
+
+      // Verify HomeAppliancesApp now holds a new, different connected notifier
+      final newScope = AppScope.of(
+        tester.element(find.byKey(const Key('bluetooth_settings_screen'))),
+      );
+      final newNotifier = newScope.notifier;
+      expect(newNotifier, isNot(same(initialNotifier)));
+      expect(newNotifier.state.canControl, isTrue);
+
+      // Navigate back to dashboard and also create a pending Lamp ON schedule
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await scheduleRepo.createSchedule(
+        action: ScheduleAction.lampOn,
+        durationSeconds: 5,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2 active • Next in 00:00:05'), findsOneWidget);
+
+      // Advance clock 5s -> both pre-swap and post-swap schedules execute on newNotifier (not disposed initialNotifier!)
+      now = now.add(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(newNotifier.state.isLampOn, isTrue);
+      expect(newNotifier.state.isPlugOn, isTrue);
+      expect(
+        scheduleRepo.getTasks().every((t) => t.status == ScheduleStatus.completed),
+        isTrue,
+      );
+      expect(find.text('No active schedules'), findsOneWidget);
+
+      // Also verify that while disconnected on RFCOMM, due schedule fails safely without touching disposed notifier
+      await tester.tap(find.byKey(const Key('app_bar_connection_badge')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(toggleFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
+
+      await scheduleRepo.createSchedule(
+        action: ScheduleAction.plugOn,
+        durationSeconds: 1,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final rfcommTask = scheduleRepo.getTasks().first;
+      expect(rfcommTask.status, ScheduleStatus.failed);
+      expect(rfcommTask.failureReason, 'Bluetooth disconnected');
+
+      scheduleRepo.dispose();
+    });
+  });
 }
