@@ -737,6 +737,42 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
             ),
             const SizedBox(height: 12),
             Text(
+              'Security Mode & Buzzer',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ActionChip(
+                  key: const Key('sim_sec_on'),
+                  label: const Text('SEC:1'),
+                  onPressed: () => mockTransport?.emitIncomingLine('SEC:1'),
+                ),
+                ActionChip(
+                  key: const Key('sim_sec_off'),
+                  label: const Text('SEC:0'),
+                  onPressed: () => mockTransport?.emitIncomingLine('SEC:0'),
+                ),
+                ActionChip(
+                  key: const Key('sim_buzzer_on'),
+                  label: const Text('BUZZER:1'),
+                  onPressed: () => mockTransport?.emitIncomingLine('BUZZER:1'),
+                ),
+                ActionChip(
+                  key: const Key('sim_buzzer_off'),
+                  label: const Text('BUZZER:0'),
+                  onPressed: () => mockTransport?.emitIncomingLine('BUZZER:0'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
               'Snapshot & Actuator ACKs',
               style: TextStyle(
                 fontSize: 12,
@@ -761,6 +797,8 @@ class _BluetoothSettingsScreenState extends State<BluetoothSettingsScreen> {
                       'TEMP:26.5',
                       'LIMIT:30',
                       'ALARM:0',
+                      'SEC:0',
+                      'BUZZER:0',
                     ]);
                   },
                 ),

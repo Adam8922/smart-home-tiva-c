@@ -50,12 +50,16 @@ void main() {
       bool lamp = false,
       bool plug = false,
       String door = 'CLOSED',
+      bool securityMode = false,
+      bool buzzer = false,
     }) async {
       transport.currentTemp = temp;
       transport.currentLimit = limit;
       transport.lampState = lamp;
       transport.plugState = plug;
       transport.doorState = door;
+      transport.securityMode = securityMode;
+      transport.buzzerState = buzzer;
       await notifier.connect('00:14:03:05:5A:B1');
     }
 
@@ -534,6 +538,111 @@ void main() {
       expect(notifier.state.isPlugOn, isFalse);
       expect(find.byKey(const Key('dashboard_error_banner')), findsOneWidget);
       expect(find.text('Command timed out: LAMP:0'), findsOneWidget);
+    });
+
+    testWidgets(
+        'house illustration security toggle is disabled when disconnected',
+        (tester) async {
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      final houseBtnFinder = find.byKey(const Key('security_mode_house_button'));
+      expect(houseBtnFinder, findsOneWidget);
+
+      final inkWell = tester.widget<InkWell>(houseBtnFinder);
+      expect(inkWell.onTap, isNull);
+
+      transport.clearSentLines();
+      await tester.tap(houseBtnFinder);
+      await tester.pump();
+      expect(transport.sentLines, isEmpty);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+    });
+
+    testWidgets(
+        'tapping house illustration arms and disarms Security Mode pessimistically with shield overlay and spinner',
+        (tester) async {
+      await connectWithState(securityMode: false);
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      final houseBtnFinder = find.byKey(const Key('security_mode_house_button'));
+      SmartHomeIllustrationPainter housePainter() {
+        final customPaint = tester.widget<CustomPaint>(
+          find.byKey(const Key('smart_home_illustration_paint')),
+        );
+        return customPaint.painter! as SmartHomeIllustrationPainter;
+      }
+
+      expect(housePainter().isSecurityModeEnabled, isFalse);
+      expect(
+        find.byKey(const Key('security_mode_in_flight_spinner')),
+        findsNothing,
+      );
+
+      // Disable autoAck to verify pessimistic in-flight indicator & tap gating
+      transport.autoAck = false;
+      transport.clearSentLines();
+
+      await tester.tap(houseBtnFinder);
+      await tester.pump();
+
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(housePainter().isSecurityModeEnabled, isFalse);
+      expect(
+        find.byKey(const Key('security_mode_in_flight_spinner')),
+        findsOneWidget,
+      );
+      expect(tester.widget<InkWell>(houseBtnFinder).onTap, isNull);
+      expect(transport.sentLines, ['SEC:1']);
+
+      // Additional tap while in flight is ignored
+      await tester.tap(houseBtnFinder);
+      await tester.pump();
+      expect(transport.sentLines, ['SEC:1']);
+
+      // ACK:SEC:1 arrives -> shield overlay becomes armed & spinner hides
+      transport.emitIncomingLine('ACK:SEC:1');
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isSecurityModeInFlight, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(housePainter().isSecurityModeEnabled, isTrue);
+      expect(
+        find.byKey(const Key('security_mode_in_flight_spinner')),
+        findsNothing,
+      );
+      expect(tester.widget<InkWell>(houseBtnFinder).onTap, isNotNull);
+
+      // Tap again to disarm -> sends SEC:0 -> ACK:SEC:0 disarms
+      await tester.tap(houseBtnFinder);
+      await tester.pump();
+      expect(transport.sentLines, ['SEC:1', 'SEC:0']);
+      expect(notifier.state.isSecurityModeInFlight, isTrue);
+
+      transport.emitIncomingLine('ACK:SEC:0');
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isSecurityModeInFlight, isFalse);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(housePainter().isSecurityModeEnabled, isFalse);
+    });
+
+    testWidgets(
+        'tapping Door Contact card opens Door Logs without toggling Security Mode',
+        (tester) async {
+      await connectWithState(securityMode: false);
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      transport.clearSentLines();
+      await tester.tap(find.byKey(const Key('door_status_card')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('door_logs_screen')), findsOneWidget);
+      expect(transport.sentLines, isEmpty);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
     });
   });
 }

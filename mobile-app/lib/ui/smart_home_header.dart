@@ -9,15 +9,21 @@ import 'app_theme.dart';
 /// top of the upper dashboard cards (Room Temp & Door Contact).
 class SmartHomeHeader extends StatelessWidget {
   final bool isAlarmActive;
+  final bool isSecurityModeEnabled;
+  final bool isSecurityModeInFlight;
   final bool canControl;
   final bool canCloseAll;
+  final VoidCallback? onToggleSecurityMode;
   final VoidCallback? onCloseAll;
 
   const SmartHomeHeader({
     super.key,
     this.isAlarmActive = false,
+    this.isSecurityModeEnabled = false,
+    this.isSecurityModeInFlight = false,
     this.canControl = false,
     this.canCloseAll = false,
+    this.onToggleSecurityMode,
     this.onCloseAll,
   });
 
@@ -28,6 +34,8 @@ class SmartHomeHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
     final isCloseAllEnabled = canControl && canCloseAll && onCloseAll != null;
+    final isSecurityToggleEnabled =
+        canControl && !isSecurityModeInFlight && onToggleSecurityMode != null;
 
     return SizedBox(
       key: const Key('smart_home_header'),
@@ -130,10 +138,51 @@ class SmartHomeHeader extends StatelessWidget {
               const SizedBox(width: 12),
               // House illustration aligned directly over the right (Door Contact) card
               Expanded(
-                child: CustomPaint(
-                  painter: SmartHomeIllustrationPainter(
-                    isLight: isLight,
-                    isAlarmActive: isAlarmActive,
+                child: Semantics(
+                  button: true,
+                  enabled: isSecurityToggleEnabled,
+                  toggled: isSecurityModeEnabled,
+                  label: isSecurityModeEnabled
+                      ? 'Security Mode armed. Tap to disarm.'
+                      : 'Security Mode disarmed. Tap to arm.',
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      key: const Key('security_mode_house_button'),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: isSecurityToggleEnabled
+                          ? onToggleSecurityMode
+                          : null,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          CustomPaint(
+                            key: const Key('smart_home_illustration_paint'),
+                            painter: SmartHomeIllustrationPainter(
+                              isLight: isLight,
+                              isAlarmActive: isAlarmActive,
+                              isSecurityModeEnabled: isSecurityModeEnabled,
+                            ),
+                          ),
+                          if (isSecurityModeInFlight)
+                            Positioned(
+                              top: 8,
+                              right: 8,
+                              child: SizedBox(
+                                key: const Key('security_mode_in_flight_spinner'),
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: isLight
+                                      ? AppTheme.primarySeed
+                                      : theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -151,10 +200,12 @@ class SmartHomeHeader extends StatelessWidget {
 class SmartHomeIllustrationPainter extends CustomPainter {
   final bool isLight;
   final bool isAlarmActive;
+  final bool isSecurityModeEnabled;
 
   SmartHomeIllustrationPainter({
     required this.isLight,
     required this.isAlarmActive,
+    this.isSecurityModeEnabled = false,
   });
 
   @override
@@ -436,11 +487,67 @@ class SmartHomeIllustrationPainter extends CustomPainter {
         arcPaint,
       );
     }
+
+    // 8. Transparent Security Mode shield overlay centered over the house
+    final shieldTop = h * 0.30;
+    final shieldBottom = h * 0.84;
+    final shieldHeight = shieldBottom - shieldTop;
+    final shieldHalfW = houseHalfWidth * 0.82;
+    final shieldShoulderY = shieldTop + shieldHeight * 0.22;
+    final shieldCurveY = shieldTop + shieldHeight * 0.62;
+
+    final shieldPath = Path()
+      ..moveTo(houseCenterX, shieldTop)
+      ..lineTo(houseCenterX + shieldHalfW, shieldShoulderY)
+      ..cubicTo(
+        houseCenterX + shieldHalfW,
+        shieldCurveY,
+        houseCenterX + shieldHalfW * 0.48,
+        shieldBottom - shieldHeight * 0.08,
+        houseCenterX,
+        shieldBottom,
+      )
+      ..cubicTo(
+        houseCenterX - shieldHalfW * 0.48,
+        shieldBottom - shieldHeight * 0.08,
+        houseCenterX - shieldHalfW,
+        shieldCurveY,
+        houseCenterX - shieldHalfW,
+        shieldShoulderY,
+      )
+      ..close();
+
+    if (isSecurityModeEnabled) {
+      canvas.drawPath(
+        shieldPath,
+        Paint()
+          ..color = primary.withValues(alpha: isLight ? 0.26 : 0.34)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawPath(
+        shieldPath,
+        Paint()
+          ..color = primary.withValues(alpha: 0.85)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeJoin = StrokeJoin.round,
+      );
+    } else {
+      canvas.drawPath(
+        shieldPath,
+        Paint()
+          ..color = (isLight ? primary : secondary).withValues(alpha: 0.25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(covariant SmartHomeIllustrationPainter oldDelegate) {
     return oldDelegate.isLight != isLight ||
-        oldDelegate.isAlarmActive != isAlarmActive;
+        oldDelegate.isAlarmActive != isAlarmActive ||
+        oldDelegate.isSecurityModeEnabled != isSecurityModeEnabled;
   }
 }

@@ -15,6 +15,8 @@ class ProtocolParser {
   static final RegExp _limitRegex = RegExp(r'^LIMIT:([0-9]+)$');
   static final RegExp _lampRegex = RegExp(r'^LAMP:([01])$');
   static final RegExp _plugRegex = RegExp(r'^PLUG:([01])$');
+  static final RegExp _secRegex = RegExp(r'^SEC:([01])$');
+  static final RegExp _buzzerRegex = RegExp(r'^BUZZER:([01])$');
 
   /// Parses a single protocol frame [line] into a typed [ApplianceEvent].
   ///
@@ -88,6 +90,20 @@ class ProtocolParser {
       if (plugMatch != null) {
         final flagStr = plugMatch.group(1)!;
         return PlugStateChanged(flagStr == '1');
+      }
+
+      // 8. Security Mode Status: SEC:<0|1>
+      final secMatch = _secRegex.firstMatch(trimmed);
+      if (secMatch != null) {
+        final flagStr = secMatch.group(1)!;
+        return SecurityModeStateChanged(flagStr == '1');
+      }
+
+      // 9. Buzzer Status: BUZZER:<0|1>
+      final buzzerMatch = _buzzerRegex.firstMatch(trimmed);
+      if (buzzerMatch != null) {
+        final flagStr = buzzerMatch.group(1)!;
+        return BuzzerStateChanged(flagStr == '1');
       }
 
       return UnknownFrame(line);

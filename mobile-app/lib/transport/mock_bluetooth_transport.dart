@@ -26,6 +26,8 @@ class MockBluetoothTransport implements BluetoothTransport {
   bool lampState;
   bool plugState;
   String doorState;
+  bool securityMode;
+  bool buzzerState;
   bool get alarmState => currentTemp > currentLimit;
 
   MockBluetoothTransport({
@@ -37,6 +39,8 @@ class MockBluetoothTransport implements BluetoothTransport {
     this.lampState = false,
     this.plugState = false,
     this.doorState = 'CLOSED',
+    this.securityMode = false,
+    this.buzzerState = false,
   }) : _incomingController = StreamController<String>.broadcast(sync: true);
 
   @override
@@ -117,6 +121,8 @@ class MockBluetoothTransport implements BluetoothTransport {
       emitIncomingLine('TEMP:${currentTemp.toStringAsFixed(1)}');
       emitIncomingLine('LIMIT:$currentLimit');
       emitIncomingLine('ALARM:${alarmState ? 1 : 0}');
+      emitIncomingLine('SEC:${securityMode ? 1 : 0}');
+      emitIncomingLine('BUZZER:${buzzerState ? 1 : 0}');
       return;
     }
 
@@ -131,6 +137,27 @@ class MockBluetoothTransport implements BluetoothTransport {
       final stateStr = command.substring(5);
       plugState = stateStr == '1';
       emitIncomingLine('ACK:PLUG:$stateStr');
+      return;
+    }
+
+    if (command.startsWith('SEC:')) {
+      final stateStr = command.substring(4);
+      if (stateStr == '1' || stateStr == '0') {
+        securityMode = stateStr == '1';
+        if (!securityMode) {
+          buzzerState = false;
+        }
+        emitIncomingLine('ACK:SEC:$stateStr');
+      }
+      return;
+    }
+
+    if (command.startsWith('BUZZER:')) {
+      final stateStr = command.substring(7);
+      if (stateStr == '1' || stateStr == '0') {
+        buzzerState = stateStr == '1';
+        emitIncomingLine('ACK:BUZZER:$stateStr');
+      }
       return;
     }
 

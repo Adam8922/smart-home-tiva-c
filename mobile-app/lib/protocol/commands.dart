@@ -6,6 +6,10 @@ abstract final class ProtocolCommands {
   static const String lampOff = 'LAMP:0';
   static const String plugOn = 'PLUG:1';
   static const String plugOff = 'PLUG:0';
+  static const String securityOn = 'SEC:1';
+  static const String securityOff = 'SEC:0';
+  static const String buzzerOn = 'BUZZER:1';
+  static const String buzzerOff = 'BUZZER:0';
   static const String statusQuery = 'STATUS?';
 
   // Temperature threshold limits (°C)
@@ -18,6 +22,13 @@ abstract final class ProtocolCommands {
 
   /// Builds a command string to actuate the power plug relay.
   static String setPlug(bool on) => on ? plugOn : plugOff;
+
+  /// Builds a command string to arm or disarm Security Mode.
+  static String setSecurityMode(bool enabled) =>
+      enabled ? securityOn : securityOff;
+
+  /// Builds a command string to activate or silence the hardware buzzer.
+  static String setBuzzer(bool active) => active ? buzzerOn : buzzerOff;
 
   /// Builds a command string to set the temperature alert limit in degrees Celsius.
   static String setLimit(int limit) => 'LIMIT:$limit';
@@ -36,6 +47,10 @@ abstract final class ProtocolCommands {
         command == lampOff ||
         command == plugOn ||
         command == plugOff ||
+        command == securityOn ||
+        command == securityOff ||
+        command == buzzerOn ||
+        command == buzzerOff ||
         command == statusQuery) {
       return true;
     }
