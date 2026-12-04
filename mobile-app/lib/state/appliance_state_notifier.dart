@@ -424,7 +424,10 @@ class ApplianceStateNotifier extends ChangeNotifier {
     }
 
     if (event is TemperatureReading) {
-      _updateState(_state.copyWith(temperature: event.temperature));
+      _applyAlarmState(
+        event.temperature > _state.temperatureLimit,
+        temperature: event.temperature,
+      );
     } else if (event is DoorStateChanged) {
       _doorEventController.add(event);
       _doorLogRepository?.recordTransition(event.state);
@@ -444,20 +447,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
         ),
       );
     } else if (event is AlarmStateChanged) {
-      final wasAlarm = _state.isAlarmActive;
-      final isAlarm = event.isAlarmActive;
-      final isEdge = !wasAlarm && isAlarm;
-      if (isEdge) {
-        _alarmEdgeController.add(true);
-      }
-      _updateState(
-        _state.copyWith(
-          isAlarmActive: isAlarm,
-          alarmEdgeTriggered: isEdge
-              ? true
-              : (isAlarm ? _state.alarmEdgeTriggered : false),
-        ),
-      );
+      _applyAlarmState(event.isAlarmActive);
     } else if (event is CommandAck) {
       _handleCommandAck(event);
     } else if (event is LampStateChanged) {
@@ -638,6 +628,26 @@ class ApplianceStateNotifier extends ChangeNotifier {
 
   void _setError(String message) {
     _updateState(_state.copyWith(errorMessage: message));
+  }
+
+  void _applyAlarmState(
+    bool isAlarm, {
+    double? temperature,
+  }) {
+    final wasAlarm = _state.isAlarmActive;
+    final isEdge = !wasAlarm && isAlarm;
+    if (isEdge) {
+      _alarmEdgeController.add(true);
+    }
+    _updateState(
+      _state.copyWith(
+        temperature: temperature,
+        isAlarmActive: isAlarm,
+        alarmEdgeTriggered: isEdge
+            ? true
+            : (isAlarm ? _state.alarmEdgeTriggered : false),
+      ),
+    );
   }
 
   void _updateState(ApplianceState newState) {

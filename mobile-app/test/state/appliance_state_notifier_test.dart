@@ -633,6 +633,17 @@ void main() {
       expect(notifier.state.isAlarmActive, isFalse);
       expect(notifier.state.alarmEdgeTriggered, isFalse);
 
+      // Incoming TEMP above limit triggers alarm, and TEMP back under limit clears it
+      transport.emitIncomingLine('TEMP:35.0');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(notifier.state.isAlarmActive, isTrue);
+      expect(alarmEdgeFired, [true, true]);
+
+      transport.emitIncomingLine('TEMP:28.0');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(notifier.state.isAlarmActive, isFalse);
+      expect(notifier.state.alarmEdgeTriggered, isFalse);
+
       await sub.cancel();
     });
 
