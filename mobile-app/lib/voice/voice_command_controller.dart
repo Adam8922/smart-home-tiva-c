@@ -187,6 +187,10 @@ class VoiceCommandController extends ChangeNotifier {
         success = await applianceNotifier.setPlug(turnOn);
       case TemperatureThresholdIntent(:final celsius):
         success = await applianceNotifier.setLimit(celsius);
+      case CloseAllIntent():
+        success = await applianceNotifier.closeAll();
+      case SecurityModeIntent(:final enable):
+        success = await applianceNotifier.setSecurityMode(enable);
     }
 
     if (_disposed || _state is! VoiceIdle) return;

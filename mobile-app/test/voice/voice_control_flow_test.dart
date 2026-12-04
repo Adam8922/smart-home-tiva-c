@@ -313,5 +313,160 @@ void main() {
       await tester.pumpAndSettle();
       expect(transport.sentLines.last, 'LAMP:1');
     });
+
+    testWidgets('Close All voice flow previews "closing all devices", supports cancel, and dispatches closeAll after 2s', (tester) async {
+      await notifier.setLamp(true);
+      await notifier.setPlug(true);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isTrue);
+
+      await tester.pumpWidget(createApp());
+      await tester.pumpAndSettle();
+
+      final sentBeforeCancel = transport.sentLines.length;
+
+      // 1. Cancel during 2s Pending Execution aborts without sending commands
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('close all');
+      await tester.pump();
+
+      expect(find.text('closing all devices'), findsOneWidget);
+      expect(find.byTooltip('Cancel'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(transport.sentLines.length, sentBeforeCancel);
+      expect(notifier.state.isLampOn, isTrue);
+      expect(notifier.state.isPlugOn, isTrue);
+
+      // 2. Dispatch after 2s turns off both relays sequentially
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('turn off everything');
+      await tester.pump();
+
+      expect(find.text('closing all devices'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(transport.sentLines.sublist(sentBeforeCancel), ['LAMP:0', 'PLUG:0']);
+      expect(find.byKey(const Key('voice_status_banner')), findsNothing);
+
+      // 3. Close All when both relays are already off succeeds with no wire traffic or error
+      final sentBeforeAlreadyOff = transport.sentLines.length;
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('switch off all');
+      await tester.pump();
+      expect(find.text('closing all devices'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(transport.sentLines.length, sentBeforeAlreadyOff);
+      expect(find.byKey(const Key('voice_status_banner')), findsNothing);
+
+      // 4. Disconnecting before countdown expires surfaces error banner
+      await notifier.disconnect();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('close everything');
+      await tester.pump();
+      expect(find.text('closing all devices'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('voice_status_banner')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('voice_status_banner')),
+          matching: find.text('Cannot send command: not connected.'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Security Mode voice flow previews enable/disable, supports cancel, dispatches SEC:1/SEC:0, and surfaces errors', (tester) async {
+      await tester.pumpWidget(createApp());
+      await tester.pumpAndSettle();
+
+      final sentBeforeCancel = transport.sentLines.length;
+
+      // 1. Cancel during 2s Pending Execution aborts without sending SEC:1
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('arm security');
+      await tester.pump();
+
+      expect(find.text('enabling security mode'), findsOneWidget);
+      expect(find.byTooltip('Cancel'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+
+      expect(transport.sentLines.length, sentBeforeCancel);
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+
+      // 2. Enable Security Mode after 2s sends SEC:1
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('enable security mode');
+      await tester.pump();
+
+      expect(find.text('enabling security mode'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(transport.sentLines.last, 'SEC:1');
+      expect(notifier.state.isSecurityModeEnabled, isTrue);
+      expect(find.byKey(const Key('voice_status_banner')), findsNothing);
+
+      // 3. Disable Security Mode after 2s sends SEC:0
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('disarm security');
+      await tester.pump();
+
+      expect(find.text('disabling security mode'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+
+      expect(transport.sentLines.last, 'SEC:0');
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+      expect(find.byKey(const Key('voice_status_banner')), findsNothing);
+
+      // 4. Command rejection (timeout) surfaces error banner
+      transport.autoAck = false;
+      await tester.tap(find.byKey(const Key('voice_command_button')));
+      await tester.pump();
+      speechService.emitFinalResult('turn on security mode');
+      await tester.pump();
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump();
+
+      expect(find.byKey(const Key('voice_status_banner')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('voice_status_banner')),
+          matching: find.textContaining('timed out'),
+        ),
+        findsOneWidget,
+      );
+      expect(notifier.state.isSecurityModeEnabled, isFalse);
+    });
   });
 }

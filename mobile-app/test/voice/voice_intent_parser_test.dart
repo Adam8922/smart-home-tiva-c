@@ -221,5 +221,164 @@ void main() {
         );
       });
     });
+
+    group('Close All intents', () {
+      test('parses all supported standalone Close All phrases', () {
+        for (final phrase in [
+          'close all',
+          'turn off all',
+          'switch off all',
+          'turn off everything',
+          'close everything',
+        ]) {
+          final result = parser.parse(phrase);
+          expect(
+            result,
+            const CloseAllIntent(),
+            reason: 'Failed for "$phrase"',
+          );
+          expect((result as CloseAllIntent).displayLabel, 'closing all devices');
+        }
+      });
+
+      test('tolerates filler words, case, and punctuation for Close All', () {
+        expect(
+          parser.parse('Please, CLOSE ALL!'),
+          const CloseAllIntent(),
+        );
+        expect(
+          parser.parse('Hey app, could you turn off everything please?'),
+          const CloseAllIntent(),
+        );
+      });
+
+      test('rejects Close All combined with single-device targets or conflicting ON verbs', () {
+        for (final phrase in [
+          'turn off all and open lamp',
+          'close all security',
+          'turn on and close all',
+          'open and close all',
+          'enable and close everything',
+          'arm turn off all',
+          'switch on and switch off all',
+          'turn off all on',
+          'open all',
+          'turn on everything',
+        ]) {
+          expect(
+            parser.parse(phrase),
+            const Unrecognized(),
+            reason: 'Expected Unrecognized for "$phrase"',
+          );
+        }
+      });
+    });
+
+    group('Security Mode intents', () {
+      test('supports all enable synonyms for security and security mode', () {
+        for (final phrase in [
+          'open security',
+          'turn on security',
+          'switch on security',
+          'enable security',
+          'arm security',
+          'open security mode',
+          'turn on security mode',
+          'switch on security mode',
+          'enable security mode',
+          'arm security mode',
+        ]) {
+          final result = parser.parse(phrase);
+          expect(
+            result,
+            const SecurityModeIntent(enable: true),
+            reason: 'Failed for "$phrase"',
+          );
+          expect(
+            (result as SecurityModeIntent).displayLabel,
+            'enabling security mode',
+          );
+        }
+      });
+
+      test('supports all disable synonyms for security and security mode', () {
+        for (final phrase in [
+          'close security',
+          'turn off security',
+          'switch off security',
+          'disable security',
+          'disarm security',
+          'close security mode',
+          'turn off security mode',
+          'switch off security mode',
+          'disable security mode',
+          'disarm security mode',
+        ]) {
+          final result = parser.parse(phrase);
+          expect(
+            result,
+            const SecurityModeIntent(enable: false),
+            reason: 'Failed for "$phrase"',
+          );
+          expect(
+            (result as SecurityModeIntent).displayLabel,
+            'disabling security mode',
+          );
+        }
+      });
+
+      test('tolerates filler words, case, and punctuation for Security Mode', () {
+        expect(
+          parser.parse('Please, ARM the Security Mode!'),
+          const SecurityModeIntent(enable: true),
+        );
+        expect(
+          parser.parse('Hey app, could you disarm security please?'),
+          const SecurityModeIntent(enable: false),
+        );
+      });
+
+      test('keeps enable/arm/disable/disarm scoped strictly to Security Mode', () {
+        for (final phrase in [
+          'enable lamp',
+          'arm plug',
+          'disable light',
+          'disarm socket',
+          'enable outlet',
+          'arm',
+          'disarm',
+          'enable',
+          'disable',
+        ]) {
+          expect(
+            parser.parse(phrase),
+            const Unrecognized(),
+            reason: 'Expected Unrecognized for "$phrase"',
+          );
+        }
+      });
+
+      test('rejects missing action, conflicting polarity, and multi-target security utterances', () {
+        for (final phrase in [
+          'security',
+          'security mode',
+          'enable and disable security',
+          'arm and disarm security mode',
+          'turn on and off security',
+          'turn off and on security mode',
+          'open and close security',
+          'enable security and turn on lamp',
+          'disarm security mode and close plug',
+          'rearm security',
+          'unarmed security',
+        ]) {
+          expect(
+            parser.parse(phrase),
+            const Unrecognized(),
+            reason: 'Expected Unrecognized for "$phrase"',
+          );
+        }
+      });
+    });
   });
 }

@@ -902,6 +902,22 @@ void main() {
       expect(notifier.state.isPlugInFlight, isFalse);
       expect(notifier.state.errorMessage, 'Disconnected from device.');
     });
+
+    test('closeAll completes both relays cleanly when MockBluetoothTransport autoAck is enabled', () async {
+      transport.autoAck = true;
+      await connectWithRelays(lampOn: true, plugOn: true);
+      transport.clearSentLines();
+
+      final result = await notifier.closeAll();
+
+      expect(result, isTrue);
+      expect(notifier.state.isLampOn, isFalse);
+      expect(notifier.state.isPlugOn, isFalse);
+      expect(notifier.state.isLampInFlight, isFalse);
+      expect(notifier.state.isPlugInFlight, isFalse);
+      expect(notifier.queueLength, 0);
+      expect(transport.sentLines, ['LAMP:0', 'PLUG:0']);
+    });
   });
 
   group('ApplianceStateNotifier - Security Mode & Protocol Sync', () {

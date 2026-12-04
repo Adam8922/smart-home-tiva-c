@@ -24,6 +24,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
   Timer? _commandTimeoutTimer;
   Timer? _syncTimeoutTimer;
   Completer<void>? _syncCompleter;
+  bool _disposed = false;
 
   ApplianceState _state = const ApplianceState.initial();
 
@@ -321,6 +322,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
   }
 
   Future<void> _processNextCommand() async {
+    if (_disposed) return;
     if (_activeCommand != null) return;
     if (_commandQueue.isEmpty) return;
 
@@ -343,7 +345,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
       final wire = ProtocolCommands.formatForWire(cmd.wireCommand);
       await _transport.send(wire);
 
-      if (_activeCommand == cmd) {
+      if (!_disposed && _activeCommand == cmd) {
         _commandTimeoutTimer?.cancel();
         _commandTimeoutTimer = Timer(_commandTimeout, () {
           _handleCommandTimeout(cmd);
@@ -652,6 +654,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     if (_syncCompleter != null && !_syncCompleter!.isCompleted) {
       _syncCompleter!.complete();
     }
