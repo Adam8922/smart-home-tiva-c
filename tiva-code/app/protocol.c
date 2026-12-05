@@ -1,6 +1,7 @@
 #include "protocol.h"
 #include "bluetooth.h"
 #include "door.h"
+#include "motor.h" 
 #include "relays.h"
 #include "temperature.h"
 #include <stdbool.h>
@@ -20,6 +21,8 @@ static void Protocol_SendStatus(void) {
     Protocol_SendTemp(Temp_GetCelsius());
     Bluetooth_SendKeyInt("LIMIT", Temp_GetLimit());
     Bluetooth_SendKeyValue("ALARM", Temp_IsAlarm() ? "1" : "0");
+    Bluetooth_SendKeyValue("MOTOR", Motor_StateText());
+    Bluetooth_SendKeyInt("MPOS", Motor_GetPercent());
 }
 
 // Parse a signed integer string (up to 6 digits) into *out, returns false if invalid
@@ -43,6 +46,7 @@ static bool Protocol_ParseInt(const char *s, int32_t *out) {
 // Match an incoming command string and run the corresponding action
 static void Protocol_HandleLine(const char *cmd) {
     int32_t limit;
+    int32_t value;
 
     if ((strcmp(cmd, "LAMP:1") == 0) || (strcmp(cmd, "LAMP:0") == 0)) {
         Relays_SetLamp(cmd[5] == '1'); // index 5 is '1' or '0'
@@ -52,6 +56,18 @@ static void Protocol_HandleLine(const char *cmd) {
         Bluetooth_SendKeyValue("ACK", cmd);
     } else if (strncmp(cmd, "LIMIT:", 6) == 0 && Protocol_ParseInt(&cmd[6], &limit)) { // parse value after "LIMIT:"
         Temp_SetLimit(limit); /* may raise an alarm change, sent in Protocol_Process */
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if (strcmp(cmd, "MOTOR:OPEN") == 0) {
+        Motor_Open();
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if (strcmp(cmd, "MOTOR:CLOSE") == 0) {
+        Motor_Close();
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if (strcmp(cmd, "MOTOR:STOP") == 0) {
+        Motor_Stop();
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if (strncmp(cmd, "MOTOR:", 6) == 0 && Protocol_ParseInt(&cmd[6], &value)) { // "MOTOR:50" = go to 50 %
+        Motor_SetPercent(value);
         Bluetooth_SendKeyValue("ACK", cmd);
     } else if (strcmp(cmd, "STATUS?") == 0) {
         Protocol_SendStatus(); // send all current states back
@@ -75,4 +91,8 @@ void Protocol_Process(void) {
     if (Temp_ConsumeSampleReady(&temp_c)) Protocol_SendTemp(temp_c);
     if (Door_ConsumeChanged(&flag)) Bluetooth_SendKeyValue("DOOR", flag ? "OPEN" : "CLOSED");
     if (Temp_ConsumeAlarmChanged(&flag)) Bluetooth_SendKeyValue("ALARM", flag ? "1" : "0");
+    if (Motor_ConsumeChanged()) {                           
+        Bluetooth_SendKeyValue("MOTOR", Motor_StateText());
+        Bluetooth_SendKeyInt("MPOS", Motor_GetPercent());
+    }
 }

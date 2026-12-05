@@ -2,6 +2,7 @@
 #include "adc.h"
 #include "bluetooth.h"
 #include "door.h"
+#include "motor.h"
 #include "protocol.h"
 #include "relays.h"
 #include "systick.h"
@@ -15,6 +16,7 @@ void SystemCtrl_Init(void)
     Door_Init();
     ADC0_Init();
     Temp_Init(TEMP_DEFAULT_LIMIT_C);
+    Motor_Init();
     Bluetooth_Init(SYSTEM_CLOCK_HZ);
     MotionLamp_Init(MOTION_LAMP_DEFAULT_HOLD_TIME_MS); // 30s
 }
@@ -23,6 +25,7 @@ void SystemCtrl_Step(void)
 {
     Door_Update();
     Temp_Update();
+    Motor_Update();
     Protocol_Process();
     MotionLamp_Update();
     __asm("wfi");

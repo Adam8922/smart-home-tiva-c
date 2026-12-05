@@ -45,4 +45,14 @@
 #define BT_UART_TX_PIN      (1U << 1)   /* PB1 (U1Tx): HC-05 RXD */
 #define BT_UART_BAUD        9600U       /* HC-05 UART baud rate */
 
+// Servo motor signal: PB4 = M0PWM2 (PWM module 0, generator 1, output A)
+#define SERVO_GPIO_RCGC       SYSCTL_RCGCGPIO_R1
+#define SERVO_GPIO_PR         SYSCTL_PRGPIO_R1
+#define SERVO_GPIO_AFSEL_R    GPIO_PORTB_AFSEL_R
+#define SERVO_GPIO_PCTL_R     GPIO_PORTB_PCTL_R
+#define SERVO_GPIO_AMSEL_R    GPIO_PORTB_AMSEL_R
+#define SERVO_GPIO_DEN_R      GPIO_PORTB_DEN_R
+#define SERVO_PWM_PIN         (1U << 4)   /* PB4: servo signal (orange/yellow wire) */
+#define SERVO_PCTL_MASK       0x000F0000U /* PMC4 field (bits 19:16) to reset any old value */
+#define SERVO_PCTL_M0PWM2     0x00040000U /* function 4 on PB4 = M0PWM2            */
 #endif
