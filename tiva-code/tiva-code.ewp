@@ -2129,6 +2129,12 @@
             <name>$PROJ_DIR$\drivers\gpio.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\drivers\pwm.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\pwm.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\drivers\systick.c</name>
         </file>
         <file>
@@ -2160,6 +2166,12 @@
         </file>
         <file>
             <name>$PROJ_DIR$\modules\door.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motor.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motor.h</name>
         </file>
         <file>
             <name>$PROJ_DIR$\modules\relays.c</name>
