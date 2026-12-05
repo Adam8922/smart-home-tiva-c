@@ -31,10 +31,11 @@ abstract class SpeechToTextService {
     SpeechServiceStatusCallback? onStatus,
   });
 
-  /// Starts listening for English (`en_US`) speech and delivers final
-  /// transcripts to [onFinalResult].
+  /// Starts listening for English (`en_US`) speech, delivering interim
+  /// transcripts to [onPartialResult] and final transcripts to [onFinalResult].
   Future<void> startListening({
     required SpeechTranscriptCallback onFinalResult,
+    SpeechTranscriptCallback? onPartialResult,
   });
 
   /// Stops the current listening session.
@@ -88,11 +89,14 @@ class OsSpeechToTextService implements SpeechToTextService {
   @override
   Future<void> startListening({
     required SpeechTranscriptCallback onFinalResult,
+    SpeechTranscriptCallback? onPartialResult,
   }) async {
     await _speech.listen(
       onResult: (SpeechRecognitionResult result) {
         if (result.finalResult) {
           onFinalResult(result.recognizedWords);
+        } else {
+          onPartialResult?.call(result.recognizedWords);
         }
       },
       listenOptions: SpeechListenOptions(

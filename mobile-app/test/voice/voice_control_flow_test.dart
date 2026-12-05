@@ -40,6 +40,7 @@ class FakeSpeechToTextService implements SpeechToTextService {
   @override
   Future<void> startListening({
     required SpeechTranscriptCallback onFinalResult,
+    SpeechTranscriptCallback? onPartialResult,
   }) async {
     startListeningCallCount++;
     _listening = true;

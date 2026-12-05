@@ -196,8 +196,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     switch (state) {
       case VoiceIdle():
         return null;
-      case VoiceListening():
-        text = 'Listening...';
+      case VoiceListening(:final partialTranscript):
+        text = partialTranscript.isEmpty ? 'Listening...' : partialTranscript;
         icon = Icons.graphic_eq;
         backgroundColor = isLight
             ? const Color(0xFFE8F0FE)

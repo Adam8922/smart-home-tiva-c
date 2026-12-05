@@ -17,7 +17,9 @@ final class VoiceIdle extends VoiceCommandState {
 
 /// Active speech recognition state while capturing user speech.
 final class VoiceListening extends VoiceCommandState {
-  const VoiceListening();
+  final String partialTranscript;
+
+  const VoiceListening({this.partialTranscript = ''});
 }
 
 /// 2-second grace period after a valid intent is parsed, allowing cancellation.
@@ -129,7 +131,10 @@ class VoiceCommandController extends ChangeNotifier {
       }
 
       _setState(const VoiceListening());
-      await speechService.startListening(onFinalResult: _handleFinalResult);
+      await speechService.startListening(
+        onFinalResult: _handleFinalResult,
+        onPartialResult: _handlePartialResult,
+      );
       if (_disposed || epoch != _operationEpoch) {
         unawaited(speechService.cancelListening());
       }
@@ -140,6 +145,13 @@ class VoiceCommandController extends ChangeNotifier {
     } finally {
       _isInitializing = false;
     }
+  }
+
+  void _handlePartialResult(String transcript) {
+    if (_disposed || _state is! VoiceListening) return;
+    final trimmed = transcript.trim();
+    if (trimmed.isEmpty) return;
+    _setState(VoiceListening(partialTranscript: trimmed));
   }
 
   void _handleFinalResult(String transcript) {
