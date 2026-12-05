@@ -167,23 +167,29 @@ final class Unrecognized extends VoiceParseResult {
 class VoiceIntentParser {
   const VoiceIntentParser();
 
-  static final RegExp _lampPattern = RegExp(r'\b(?:lamp|light)\b');
-  static final RegExp _plugPattern = RegExp(r'\b(?:plug|socket|outlet)\b');
+  static final RegExp _lampPattern = RegExp(
+    r'\b(?:lamps?|lights?|bulbs?|lighting)\b',
+  );
+  static final RegExp _plugPattern = RegExp(
+    r'\b(?:plugs?|sockets?|outlets?)\b',
+  );
   static final RegExp _tempPattern = RegExp(
-    r'\b(?:temp|temperature|threshold)\b',
+    r'\b(?:temps?|temperatures?|thresholds?|thermostat|limit)\b',
   );
   static final RegExp _closeAllPattern = RegExp(
-    r'\b(?:close\s+all|turn\s+off\s+all|switch\s+off\s+all|turn\s+off\s+everything|close\s+everything)\b',
+    r'\b(?:(?:close|turn\s+off|switch\s+off|shut\s+off|power\s+off|shut\s+down|disable|kill)\s+(?:all|everything)|(?:all|everything)\s+off|(?:turn|switch|shut|power)\s+(?:all|everything)\s+(?:off|down))\b',
   );
-  static final RegExp _securityPattern = RegExp(r'\bsecurity(?:\s+mode)?\b');
+  static final RegExp _securityPattern = RegExp(
+    r'\b(?:security|alarm)(?:\s+mode)?\b',
+  );
   static final RegExp _onActionPattern = RegExp(
-    r'\b(?:open|turn\s+on|switch\s+on)\b',
+    r'\b(?:on|open|turn\s+on|switch\s+on|power\s+on|put\s+on|flip\s+on|flick\s+on|activate|start)\b',
   );
   static final RegExp _offActionPattern = RegExp(
-    r'\b(?:close|turn\s+off|switch\s+off)\b',
+    r'\b(?:off|close|turn\s+off|switch\s+off|shut\s+off|shut\s+down|power\s+off|put\s+off|flip\s+off|flick\s+off|deactivate|stop|kill)\b',
   );
   static final RegExp _closeAllConflictingOnPattern = RegExp(
-    r'\b(?:on|open|turn\s+on|switch\s+on|enable|arm)\b',
+    r'\b(?:on|open|turn\s+on|switch\s+on|power\s+on|enable|arm|activate)\b',
   );
   static final RegExp _securityEnableOnlyPattern = RegExp(
     r'\b(?:enable|arm)\b',
