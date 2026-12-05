@@ -2150,6 +2150,12 @@
             <name>$PROJ_DIR$\modules\bluetooth.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\modules\buzzer.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\buzzer.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\modules\door.c</name>
         </file>
         <file>

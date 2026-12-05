@@ -55,4 +55,48 @@
 #define SERVO_PWM_PIN         (1U << 4)   /* PB4: servo signal (orange/yellow wire) */
 #define SERVO_PCTL_MASK       0x000F0000U /* PMC4 field (bits 19:16) to reset any old value */
 #define SERVO_PCTL_M0PWM2     0x00040000U /* function 4 on PB4 = M0PWM2            */
+
+// Buzzer (GPIO Port A) - Active 5V/6V DC buzzer (BUZZER6V, 7mA @ 6Vdc, 4100Hz internal)
+#define BUZZER_GPIO_RCGC    SYSCTL_RCGCGPIO_R0
+#define BUZZER_GPIO_PR      SYSCTL_PRGPIO_R0
+#define BUZZER_GPIO_DATA_R  GPIO_PORTA_DATA_R
+#define BUZZER_GPIO_DIR_R   GPIO_PORTA_DIR_R
+#define BUZZER_GPIO_AFSEL_R GPIO_PORTA_AFSEL_R
+#define BUZZER_GPIO_PCTL_R  GPIO_PORTA_PCTL_R
+#define BUZZER_GPIO_AMSEL_R GPIO_PORTA_AMSEL_R
+#define BUZZER_GPIO_PUR_R   GPIO_PORTA_PUR_R
+#define BUZZER_GPIO_PDR_R   GPIO_PORTA_PDR_R
+#define BUZZER_GPIO_DR8R_R  GPIO_PORTA_DR8R_R
+#define BUZZER_GPIO_DEN_R   GPIO_PORTA_DEN_R
+#define BUZZER_PIN          (1U << 5)   /* PA5: Buzzer + (or NPN driver base) */
+#define BUZZER_PIN_NUM      5U
+
+// Security Red LED (GPIO Port A - external breadboard Red LED)
+#define SEC_LED_GPIO_RCGC    SYSCTL_RCGCGPIO_R0
+#define SEC_LED_GPIO_PR      SYSCTL_PRGPIO_R0
+#define SEC_LED_GPIO_DATA_R  GPIO_PORTA_DATA_R
+#define SEC_LED_GPIO_DIR_R   GPIO_PORTA_DIR_R
+#define SEC_LED_GPIO_AFSEL_R GPIO_PORTA_AFSEL_R
+#define SEC_LED_GPIO_PCTL_R  GPIO_PORTA_PCTL_R
+#define SEC_LED_GPIO_AMSEL_R GPIO_PORTA_AMSEL_R
+#define SEC_LED_GPIO_PUR_R   GPIO_PORTA_PUR_R
+#define SEC_LED_GPIO_PDR_R   GPIO_PORTA_PDR_R
+#define SEC_LED_GPIO_DEN_R   GPIO_PORTA_DEN_R
+#define SEC_LED_RED_PIN      (1U << 6)  /* PA6: Breadboard Security Red LED (active high) */
+#define SEC_LED_RED_PIN_NUM  6U
+
+// Temperature Red LED (GPIO Port A - external breadboard Red LED)
+#define TEMP_LED_GPIO_RCGC    SYSCTL_RCGCGPIO_R0
+#define TEMP_LED_GPIO_PR      SYSCTL_PRGPIO_R0
+#define TEMP_LED_GPIO_DATA_R  GPIO_PORTA_DATA_R
+#define TEMP_LED_GPIO_DIR_R   GPIO_PORTA_DIR_R
+#define TEMP_LED_GPIO_AFSEL_R GPIO_PORTA_AFSEL_R
+#define TEMP_LED_GPIO_PCTL_R  GPIO_PORTA_PCTL_R
+#define TEMP_LED_GPIO_AMSEL_R GPIO_PORTA_AMSEL_R
+#define TEMP_LED_GPIO_PUR_R   GPIO_PORTA_PUR_R
+#define TEMP_LED_GPIO_PDR_R   GPIO_PORTA_PDR_R
+#define TEMP_LED_GPIO_DEN_R   GPIO_PORTA_DEN_R
+#define TEMP_LED_RED_PIN      (1U << 7)  /* PA7: Breadboard Temperature Red LED (active high) */
+#define TEMP_LED_RED_PIN_NUM  7U
+
 #endif
