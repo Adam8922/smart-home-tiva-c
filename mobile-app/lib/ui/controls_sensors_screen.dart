@@ -316,7 +316,10 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Row 3: Full-width Scheduling Card
+          // Row 3: Full-width Window Servo Card
+          _WindowCard(notifier: notifier, state: state),
+          const SizedBox(height: 12),
+          // Row 4: Full-width Scheduling Card
           _buildSchedulingCard(context),
         ],
       ),
@@ -765,6 +768,148 @@ class _ControlsSensorsScreenState extends State<ControlsSensorsScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WindowCard extends StatefulWidget {
+  final ApplianceStateNotifier notifier;
+  final ApplianceState state;
+
+  const _WindowCard({required this.notifier, required this.state});
+
+  @override
+  State<_WindowCard> createState() => _WindowCardState();
+}
+
+class _WindowCardState extends State<_WindowCard> {
+  double? _draggingPercent;
+
+  String _statusLabel(MotorState motorState) {
+    switch (motorState) {
+      case MotorState.opening:
+        return 'Opening...';
+      case MotorState.closing:
+        return 'Closing...';
+      case MotorState.open:
+        return 'Open';
+      case MotorState.closed:
+        return 'Closed';
+      case MotorState.stopped:
+        return 'Stopped';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    final state = widget.state;
+    final canControl = state.canControl && !state.isMotorInFlight;
+    final displayPercent =
+        (_draggingPercent ?? state.motorPercent.toDouble()).clamp(0.0, 100.0);
+    final activeAccent =
+        isLight ? AppTheme.primarySeed : theme.colorScheme.primary;
+    final cardBg = theme.cardTheme.color ??
+        (isLight ? Colors.white : const Color(0xFF1F262A));
+    final borderColor = state.motorState.isMoving
+        ? activeAccent
+        : (isLight ? Colors.grey.shade200 : const Color(0xFF333D42));
+
+    return Card(
+      key: const Key('window_motor_card'),
+      color: cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: borderColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.window_outlined, color: activeAccent, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Window',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '${_statusLabel(state.motorState)} • ${state.motorPercent}%',
+                        key: const Key('window_state_text'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (state.isMotorInFlight)
+                  const SizedBox(
+                    key: Key('window_in_flight_spinner'),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Slider(
+              key: const Key('window_position_slider'),
+              value: displayPercent,
+              min: 0,
+              max: 100,
+              divisions: 20,
+              label: '${displayPercent.round()}%',
+              onChanged: canControl
+                  ? (val) => setState(() => _draggingPercent = val)
+                  : null,
+              onChangeEnd: canControl
+                  ? (val) {
+                      setState(() => _draggingPercent = null);
+                      widget.notifier.setMotorPercent(val.round());
+                    }
+                  : null,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('window_open_button'),
+                    onPressed: canControl ? widget.notifier.openMotor : null,
+                    child: const Text('Open'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('window_stop_button'),
+                    onPressed: canControl ? widget.notifier.stopMotor : null,
+                    child: const Text('Stop'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    key: const Key('window_close_button'),
+                    onPressed: canControl ? widget.notifier.closeMotor : null,
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -215,6 +215,27 @@ class ApplianceStateNotifier extends ChangeNotifier {
     return _enqueue(cmd);
   }
 
+  /// Commands the window servo motor to open fully (100%).
+  Future<bool> openMotor() => _sendMotorCommand(ProtocolCommands.motorOpen);
+
+  /// Commands the window servo motor to close fully (0%).
+  Future<bool> closeMotor() => _sendMotorCommand(ProtocolCommands.motorClose);
+
+  /// Commands the window servo motor to stop at its current position.
+  Future<bool> stopMotor() => _sendMotorCommand(ProtocolCommands.motorStop);
+
+  /// Commands the window servo motor to move to [percent] (0-100).
+  Future<bool> setMotorPercent(int percent) =>
+      _sendMotorCommand(ProtocolCommands.setMotorPercent(percent));
+
+  Future<bool> _sendMotorCommand(String wireCommand) {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    return _enqueue(_MotorCommand(wireCommand));
+  }
+
   /// Turns off any active (or effectively pending-on) Lamp and Plug relays
   /// sequentially via the serialized FIFO command queue.
   ///
@@ -496,6 +517,10 @@ class ApplianceStateNotifier extends ChangeNotifier {
           ),
         );
       }
+    } else if (event is MotorStateChanged) {
+      _updateState(_state.copyWith(motorState: event.state));
+    } else if (event is MotorPositionUpdated) {
+      _updateState(_state.copyWith(motorPercent: event.percent));
     }
 
     // Check if snapshot hydration is complete
@@ -884,6 +909,33 @@ class _BuzzerCommand extends _QueuedCommand {
   @override
   void applyRollback(ApplianceStateNotifier notifier) {
     notifier._updateState(notifier.state.copyWith(isBuzzerInFlight: false));
+  }
+}
+
+class _MotorCommand extends _QueuedCommand {
+  @override
+  final String wireCommand;
+
+  _MotorCommand(this.wireCommand);
+
+  @override
+  bool matchesAck(CommandAck ack) => ack.command == wireCommand;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isMotorInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(notifier.state.copyWith(isMotorInFlight: false));
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(notifier.state.copyWith(isMotorInFlight: false));
   }
 }
 

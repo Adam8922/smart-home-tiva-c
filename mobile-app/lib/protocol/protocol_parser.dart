@@ -17,6 +17,9 @@ class ProtocolParser {
   static final RegExp _plugRegex = RegExp(r'^PLUG:([01])$');
   static final RegExp _secRegex = RegExp(r'^SEC:([01])$');
   static final RegExp _buzzerRegex = RegExp(r'^BUZZER:([01])$');
+  static final RegExp _motorRegex =
+      RegExp(r'^MOTOR:(OPENING|CLOSING|OPEN|CLOSED|STOPPED)$');
+  static final RegExp _mposRegex = RegExp(r'^MPOS:([0-9]+)$');
 
   /// Parses a single protocol frame [line] into a typed [ApplianceEvent].
   ///
@@ -106,6 +109,23 @@ class ProtocolParser {
         return BuzzerStateChanged(flagStr == '1');
       }
 
+      // 10. Window Motor State: MOTOR:<OPENING|CLOSING|OPEN|CLOSED|STOPPED>
+      final motorMatch = _motorRegex.firstMatch(trimmed);
+      if (motorMatch != null) {
+        final stateStr = motorMatch.group(1)!;
+        return MotorStateChanged(_parseMotorState(stateStr));
+      }
+
+      // 11. Window Motor Position: MPOS:<0-100>
+      final mposMatch = _mposRegex.firstMatch(trimmed);
+      if (mposMatch != null) {
+        final percent = int.tryParse(mposMatch.group(1)!);
+        if (percent != null) {
+          return MotorPositionUpdated(percent.clamp(0, 100));
+        }
+        return UnknownFrame(line);
+      }
+
       return UnknownFrame(line);
     } catch (_) {
       return UnknownFrame(line);
@@ -115,6 +135,22 @@ class ProtocolParser {
   /// Maps an incoming stream of text lines into a stream of typed [ApplianceEvent] instances.
   Stream<ApplianceEvent> parseStream(Stream<String> lines) {
     return lines.map(parseLine);
+  }
+
+  static MotorState _parseMotorState(String state) {
+    switch (state) {
+      case 'OPENING':
+        return MotorState.opening;
+      case 'CLOSING':
+        return MotorState.closing;
+      case 'OPEN':
+        return MotorState.open;
+      case 'STOPPED':
+        return MotorState.stopped;
+      case 'CLOSED':
+      default:
+        return MotorState.closed;
+    }
   }
 }
 

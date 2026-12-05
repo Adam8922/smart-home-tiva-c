@@ -203,6 +203,12 @@ class VoiceCommandController extends ChangeNotifier {
         success = await applianceNotifier.closeAll();
       case SecurityModeIntent(:final enable):
         success = await applianceNotifier.setSecurityMode(enable);
+      case WindowIntent(:final action):
+        success = switch (action) {
+          WindowAction.open => await applianceNotifier.openMotor(),
+          WindowAction.close => await applianceNotifier.closeMotor(),
+          WindowAction.stop => await applianceNotifier.stopMotor(),
+        };
     }
 
     if (_disposed || _state is! VoiceIdle) return;

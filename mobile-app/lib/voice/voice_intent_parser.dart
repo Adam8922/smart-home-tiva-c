@@ -36,6 +36,36 @@ final class LampIntent extends VoiceIntent {
   String toString() => 'LampIntent(turnOn: $turnOn)';
 }
 
+/// Action for the smart window servo motor.
+enum WindowAction { open, close, stop }
+
+/// Intent to open, close, or stop the smart window.
+final class WindowIntent extends VoiceIntent {
+  final WindowAction action;
+
+  const WindowIntent({required this.action});
+
+  @override
+  String get displayLabel => switch (action) {
+        WindowAction.open => 'window opening',
+        WindowAction.close => 'window closing',
+        WindowAction.stop => 'window stopping',
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WindowIntent &&
+          runtimeType == other.runtimeType &&
+          action == other.action;
+
+  @override
+  int get hashCode => action.hashCode;
+
+  @override
+  String toString() => 'WindowIntent(action: $action)';
+}
+
 /// Intent to turn the smart home power plug on or off.
 final class PlugIntent extends VoiceIntent {
   final bool turnOn;
@@ -223,14 +253,29 @@ class VoiceIntentParser {
     final hasTemp = _tempPattern.hasMatch(normalized);
     final hasCloseAll = _closeAllPattern.hasMatch(normalized);
     final hasSecurity = _securityPattern.hasMatch(normalized);
+    final hasWindow = RegExp(r'\b(window|curtain)\b').hasMatch(normalized);
 
     final matchedTargets =
         (hasLamp ? 1 : 0) +
         (hasPlug ? 1 : 0) +
         (hasTemp ? 1 : 0) +
         (hasCloseAll ? 1 : 0) +
-        (hasSecurity ? 1 : 0);
+        (hasSecurity ? 1 : 0) +
+        (hasWindow ? 1 : 0);
     if (matchedTargets != 1) {
+      return const Unrecognized();
+    }
+
+    if (hasWindow) {
+      if (RegExp(r'\bstop\b').hasMatch(normalized)) {
+        return const WindowIntent(action: WindowAction.stop);
+      }
+      if (RegExp(r'\b(open|on)\b').hasMatch(normalized)) {
+        return const WindowIntent(action: WindowAction.open);
+      }
+      if (RegExp(r'\b(close|shut|off)\b').hasMatch(normalized)) {
+        return const WindowIntent(action: WindowAction.close);
+      }
       return const Unrecognized();
     }
 

@@ -50,6 +50,15 @@ class ApplianceState {
   /// Whether a door-breach security alert is currently active.
   final bool isSecurityBreachActive;
 
+  /// Current motion/position state of the window servo motor.
+  final MotorState motorState;
+
+  /// Last confirmed window servo position percentage (0-100).
+  final int motorPercent;
+
+  /// Whether an outbound motor command is currently in flight awaiting ACK.
+  final bool isMotorInFlight;
+
   /// Current lifecycle status of the Bluetooth serial connection.
   final ConnectionStatus connectionStatus;
 
@@ -72,6 +81,9 @@ class ApplianceState {
     this.isBuzzerActive = false,
     this.isBuzzerInFlight = false,
     this.isSecurityBreachActive = false,
+    this.motorState = MotorState.closed,
+    this.motorPercent = 0,
+    this.isMotorInFlight = false,
     this.connectionStatus = ConnectionStatus.disconnected,
     this.errorMessage,
   });
@@ -93,6 +105,9 @@ class ApplianceState {
         isBuzzerActive = false,
         isBuzzerInFlight = false,
         isSecurityBreachActive = false,
+        motorState = MotorState.closed,
+        motorPercent = 0,
+        isMotorInFlight = false,
         connectionStatus = ConnectionStatus.disconnected,
         errorMessage = null;
 
@@ -105,7 +120,8 @@ class ApplianceState {
       isPlugInFlight ||
       isLimitInFlight ||
       isSecurityModeInFlight ||
-      isBuzzerInFlight;
+      isBuzzerInFlight ||
+      isMotorInFlight;
 
   /// Creates a copy of this state with the given fields replaced by new values.
   ///
@@ -126,6 +142,9 @@ class ApplianceState {
     bool? isBuzzerActive,
     bool? isBuzzerInFlight,
     bool? isSecurityBreachActive,
+    MotorState? motorState,
+    int? motorPercent,
+    bool? isMotorInFlight,
     ConnectionStatus? connectionStatus,
     String? errorMessage,
     bool clearError = false,
@@ -149,6 +168,9 @@ class ApplianceState {
       isBuzzerInFlight: isBuzzerInFlight ?? this.isBuzzerInFlight,
       isSecurityBreachActive:
           isSecurityBreachActive ?? this.isSecurityBreachActive,
+      motorState: motorState ?? this.motorState,
+      motorPercent: motorPercent ?? this.motorPercent,
+      isMotorInFlight: isMotorInFlight ?? this.isMotorInFlight,
       connectionStatus: connectionStatus ?? this.connectionStatus,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -174,6 +196,9 @@ class ApplianceState {
           isBuzzerActive == other.isBuzzerActive &&
           isBuzzerInFlight == other.isBuzzerInFlight &&
           isSecurityBreachActive == other.isSecurityBreachActive &&
+          motorState == other.motorState &&
+          motorPercent == other.motorPercent &&
+          isMotorInFlight == other.isMotorInFlight &&
           connectionStatus == other.connectionStatus &&
           errorMessage == other.errorMessage;
 
@@ -194,11 +219,14 @@ class ApplianceState {
         isBuzzerActive,
         isBuzzerInFlight,
         isSecurityBreachActive,
+        motorState,
+        motorPercent,
+        isMotorInFlight,
         connectionStatus,
         errorMessage,
       );
 
   @override
   String toString() =>
-      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), breach: $isSecurityBreachActive, status: $connectionStatus, error: $errorMessage)';
+      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), breach: $isSecurityBreachActive, motor: $motorState ($motorPercent%, inFlight: $isMotorInFlight), status: $connectionStatus, error: $errorMessage)';
 }

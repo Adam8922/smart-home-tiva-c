@@ -10,6 +10,18 @@ enum DoorState {
   bool get isClosed => this == DoorState.closed;
 }
 
+/// Window servo motor motion and position states.
+enum MotorState {
+  opening,
+  closing,
+  open,
+  closed,
+  stopped;
+
+  /// Returns true while the servo is actively moving.
+  bool get isMoving => this == MotorState.opening || this == MotorState.closing;
+}
+
 /// Abstract base class for all strongly-typed domain events parsed from
 /// the Tiva C microcontroller serial telemetry stream.
 abstract class ApplianceEvent {
@@ -268,6 +280,46 @@ class BuzzerStateChanged extends ApplianceEvent {
 
   @override
   String toString() => 'BuzzerStateChanged(isActive: $isActive)';
+}
+
+/// Window servo motor state report received from telemetry or status snapshot.
+class MotorStateChanged extends ApplianceEvent {
+  final MotorState state;
+
+  const MotorStateChanged(this.state);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MotorStateChanged &&
+          runtimeType == other.runtimeType &&
+          state == other.state;
+
+  @override
+  int get hashCode => state.hashCode;
+
+  @override
+  String toString() => 'MotorStateChanged(state: $state)';
+}
+
+/// Window servo motor position percentage (0-100) received from telemetry or status snapshot.
+class MotorPositionUpdated extends ApplianceEvent {
+  final int percent;
+
+  const MotorPositionUpdated(this.percent);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MotorPositionUpdated &&
+          runtimeType == other.runtimeType &&
+          percent == other.percent;
+
+  @override
+  int get hashCode => percent.hashCode;
+
+  @override
+  String toString() => 'MotorPositionUpdated(percent: $percent%)';
 }
 
 /// Emitted when an inbound UART line does not conform to any known protocol grammar.

@@ -10,6 +10,9 @@ abstract final class ProtocolCommands {
   static const String securityOff = 'SEC:0';
   static const String buzzerOn = 'BUZZER:1';
   static const String buzzerOff = 'BUZZER:0';
+  static const String motorOpen = 'MOTOR:OPEN';
+  static const String motorClose = 'MOTOR:CLOSE';
+  static const String motorStop = 'MOTOR:STOP';
   static const String statusQuery = 'STATUS?';
 
   // Temperature threshold limits (°C)
@@ -33,6 +36,10 @@ abstract final class ProtocolCommands {
   /// Builds a command string to set the temperature alert limit in degrees Celsius.
   static String setLimit(int limit) => 'LIMIT:$limit';
 
+  /// Builds a command string to move the window servo to [percent] (0-100).
+  static String setMotorPercent(int percent) =>
+      'MOTOR:${percent.clamp(0, 100)}';
+
   /// Validates whether the specified temperature [limit] is within acceptable bounds [15, 50].
   static bool isValidLimit(int limit) => limit >= minLimit && limit <= maxLimit;
 
@@ -51,10 +58,15 @@ abstract final class ProtocolCommands {
         command == securityOff ||
         command == buzzerOn ||
         command == buzzerOff ||
+        command == motorOpen ||
+        command == motorClose ||
+        command == motorStop ||
         command == statusQuery) {
       return true;
     }
-    final match = RegExp(r'^LIMIT:([0-9]+)$').firstMatch(command);
-    return match != null;
+    if (RegExp(r'^LIMIT:([0-9]+)$').hasMatch(command)) {
+      return true;
+    }
+    return RegExp(r'^MOTOR:([0-9]+)$').hasMatch(command);
   }
 }
