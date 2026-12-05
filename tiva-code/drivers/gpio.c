@@ -105,6 +105,7 @@ void GPIO_MotionInput_Init(void)
     /* Configure PE1 as digital input (pull-down helps if sensor output can float low) */
     GPIO_PORTE_DIR_R &= ~MOTION_PIN;
     GPIO_PORTE_AFSEL_R &= ~MOTION_PIN;
+    GPIO_PORTE_PCTL_R &= ~(0xFu << 4u);
     GPIO_PORTE_AMSEL_R &= ~MOTION_PIN;
     GPIO_PORTE_PUR_R &= ~MOTION_PIN; // No pull-up
     GPIO_PORTE_PDR_R |= MOTION_PIN;  // Enable pull-down resistor

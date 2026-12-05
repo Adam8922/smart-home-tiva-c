@@ -1,17 +1,20 @@
 E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\Debug\BrowseInfo\app\system_ctrl.pbi: \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\temperature.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\drivers\systick.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\relays.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\app\protocol.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\door.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\stdbool.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\bluetooth.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Product.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Config_Normal.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Defaults.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\yvals.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\ycheck.h \
-  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\stdint.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\app\system_ctrl.c \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\app/system_ctrl.h \
   E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\drivers\adc.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\app\system_ctrl.h \
-  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\app\system_ctrl.c
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\stdint.h \
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\ycheck.h \
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\yvals.h \
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Defaults.h \
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Config_Normal.h \
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\DLib_Product.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\bluetooth.h \
+  C:\Program\ Files\IAR\ Systems\Embedded\ Workbench\ 9.0\arm\inc\c\stdbool.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\buzzer.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\door.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\motor.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\app/protocol.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\relays.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\drivers\systick.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\temperature.h \
+  E:\ASU\Fall\ 2026\Embeded\Smart\ Home\tiva-code\modules\motion_lamp.h

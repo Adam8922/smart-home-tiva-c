@@ -20,7 +20,7 @@ void SystemCtrl_Init(void)
     Buzzer_Init();
     Motor_Init();
     Bluetooth_Init(SYSTEM_CLOCK_HZ);
-    MotionLamp_Init(MOTION_LAMP_DEFAULT_HOLD_TIME_MS); // 30s
+    MotionLamp_Init(MOTION_LAMP_DEFAULT_HOLD_TIME_MS); // 5s
 }
 
 void SystemCtrl_Step(void)
@@ -29,8 +29,8 @@ void SystemCtrl_Step(void)
     Temp_Update();
     Buzzer_Update();
     Motor_Update();
-    Protocol_Process();
     MotionLamp_Update();
+    Protocol_Process();
     __asm("wfi");
 }
 

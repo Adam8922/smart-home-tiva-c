@@ -1,93 +1,240 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project>
     <fileVersion>5</fileVersion>
-    <fileChecksum>1674920364</fileChecksum>
+    <fileChecksum>477793756</fileChecksum>
     <configuration>
         <name>Debug</name>
         <outputs>
-            <file>$PROJ_DIR$\config\tm4c123gh6pm.h</file>
-            <file>$PROJ_DIR$\drivers\adc.c</file>
-            <file>$TOOLKIT_DIR$\inc\c\DLib_Config_Normal.h</file>
-            <file>$PROJ_DIR$\app\protocol.h</file>
-            <file>$PROJ_DIR$\app\system_ctrl.h</file>
-            <file>$PROJ_DIR$\config\pin_map.h</file>
-            <file>$PROJ_DIR$\app\system_ctrl.c</file>
+            <file>$PROJ_DIR$\drivers\uart.h</file>
+            <file>$PROJ_DIR$\Debug\Obj\modules\motor.o</file>
+            <file>$PROJ_DIR$\Debug\Obj\drivers\uart.o</file>
             <file>$TOOLKIT_DIR$\inc\c\DLib_Defaults.h</file>
-            <file>$PROJ_DIR$\app\protocol.c</file>
-            <file>$PROJ_DIR$\Debug\Exe\tiva-code.out</file>
-            <file>$PROJ_DIR$\..\..\tivawaare\inc\hw_nvic.h</file>
+            <file>$PROJ_DIR$\Debug\Obj\drivers\adc.o</file>
+            <file>$PROJ_DIR$\Debug\Obj\modules\motion_lamp.o</file>
+            <file>$PROJ_DIR$\Debug\Obj\startup_ewarm.o</file>
+            <file>$PROJ_DIR$\Debug\Obj\drivers\pwm.o</file>
+            <file>$PROJ_DIR$\Debug\Obj\drivers\systick.o</file>
             <file>$PROJ_DIR$\..\..\tivawaare\inc\hw_types.h</file>
-            <file>$TOOLKIT_DIR$\config\linker\TexasInstruments\TM4C123GH6.icf</file>
-            <file>$TOOLKIT_DIR$\lib\dl7M_tln.a</file>
-            <file>$PROJ_DIR$\drivers\systick.c</file>
-            <file>$PROJ_DIR$\modules\temperature.c</file>
+            <file>$PROJ_DIR$\Debug\Obj\modules\buzzer.o</file>
             <file>$PROJ_DIR$\Debug\Obj\modules\temperature.o</file>
             <file>$PROJ_DIR$\Debug\Obj\app\system_ctrl.o</file>
-            <file>$PROJ_DIR$\drivers\uart.c</file>
-            <file>$PROJ_DIR$\drivers\gpio.c</file>
+            <file>$PROJ_DIR$\..\..\tivawaare\inc\hw_nvic.h</file>
+            <file>$PROJ_DIR$\modules\relays.c</file>
+            <file>$PROJ_DIR$\modules\bluetooth.h</file>
+            <file>$PROJ_DIR$\modules\motion_lamp.h</file>
+            <file>$TOOLKIT_DIR$\inc\c\yvals.h</file>
+            <file>$PROJ_DIR$\Debug\Obj\modules\door.o</file>
             <file>$PROJ_DIR$\modules\relays.h</file>
-            <file>$PROJ_DIR$\Debug\Obj\drivers\uart.o</file>
-            <file>$PROJ_DIR$\drivers\systick.h</file>
-            <file>$PROJ_DIR$\Debug\Obj\startup_ewarm.o</file>
-            <file>$PROJ_DIR$\modules\bluetooth.c</file>
-            <file>$PROJ_DIR$\startup_ewarm.c</file>
-            <file>$PROJ_DIR$\drivers\uart.h</file>
-            <file>$PROJ_DIR$\Debug\Obj\drivers\adc.o</file>
-            <file>$PROJ_DIR$\Debug\Obj\main.o</file>
-            <file>$PROJ_DIR$\Debug\Obj\modules\bluetooth.o</file>
-            <file>$PROJ_DIR$\Debug\Obj\drivers\systick.o</file>
-            <file>$PROJ_DIR$\drivers\adc.h</file>
-            <file>$PROJ_DIR$\drivers\gpio.h</file>
+            <file>$TOOLKIT_DIR$\inc\c\stdint.h</file>
+            <file>$PROJ_DIR$\modules\temperature.h</file>
+            <file>$PROJ_DIR$\modules\buzzer.c</file>
+            <file>$PROJ_DIR$\Debug\List\tiva-code.map</file>
+            <file>$TOOLKIT_DIR$\inc\c\ysizet.h</file>
+            <file>$TOOLKIT_DIR$\inc\c\stdbool.h</file>
+            <file>$PROJ_DIR$\Debug\Obj\modules\relays.o</file>
+            <file>$TOOLKIT_DIR$\lib\rt7M_tl.a</file>
+            <file>$PROJ_DIR$\Debug\Exe\tiva-code.out</file>
+            <file>$TOOLKIT_DIR$\lib\shb_l.a</file>
+            <file>$TOOLKIT_DIR$\inc\c\DLib_Product.h</file>
             <file>$PROJ_DIR$\modules\door.c</file>
+            <file>$PROJ_DIR$\modules\motor.c</file>
+            <file>$PROJ_DIR$\modules\temperature.c</file>
             <file>$PROJ_DIR$\modules\door.h</file>
             <file>$PROJ_DIR$\Debug\Obj\app\protocol.o</file>
-            <file>$PROJ_DIR$\modules\relays.c</file>
+            <file>$PROJ_DIR$\startup_ewarm.c</file>
             <file>$PROJ_DIR$\main.c</file>
-            <file>$PROJ_DIR$\Debug\Obj\modules\relays.o</file>
-            <file>$PROJ_DIR$\modules\bluetooth.h</file>
-            <file>$PROJ_DIR$\modules\temperature.h</file>
-            <file>$PROJ_DIR$\Debug\Obj\drivers\gpio.o</file>
-            <file>$PROJ_DIR$\Debug\Obj\modules\door.o</file>
-            <file>$PROJ_DIR$\Debug\List\tiva-code.map</file>
-            <file>$TOOLKIT_DIR$\lib\m7M_tls.a</file>
-            <file>$TOOLKIT_DIR$\lib\shb_l.a</file>
-            <file>$TOOLKIT_DIR$\lib\rt7M_tl.a</file>
+            <file>$PROJ_DIR$\modules\motion_lamp.c</file>
+            <file>$PROJ_DIR$\modules\bluetooth.c</file>
+            <file>$PROJ_DIR$\modules\buzzer.h</file>
+            <file>$PROJ_DIR$\modules\motor.h</file>
             <file>$TOOLKIT_DIR$\inc\c\DLib_Product_string.h</file>
-            <file>$TOOLKIT_DIR$\inc\c\ysizet.h</file>
+            <file>$TOOLKIT_DIR$\lib\m7M_tls.a</file>
             <file>$TOOLKIT_DIR$\inc\c\string.h</file>
-            <file>$TOOLKIT_DIR$\inc\c\stdbool.h</file>
+            <file>$PROJ_DIR$\Debug\Obj\drivers\gpio.o</file>
             <file>$TOOLKIT_DIR$\inc\c\ycheck.h</file>
-            <file>$TOOLKIT_DIR$\inc\c\DLib_Product.h</file>
-            <file>$TOOLKIT_DIR$\inc\c\yvals.h</file>
-            <file>$TOOLKIT_DIR$\inc\c\stdint.h</file>
+            <file>$TOOLKIT_DIR$\inc\c\DLib_Config_Normal.h</file>
+            <file>$TOOLKIT_DIR$\config\linker\TexasInstruments\TM4C123GH6.icf</file>
+            <file>$TOOLKIT_DIR$\lib\dl7M_tln.a</file>
+            <file>$PROJ_DIR$\Debug\Obj\modules\bluetooth.o</file>
+            <file>$PROJ_DIR$\Debug\Obj\main.o</file>
+            <file>$PROJ_DIR$\drivers\uart.c</file>
+            <file>$PROJ_DIR$\app\protocol.c</file>
+            <file>$PROJ_DIR$\app\protocol.h</file>
+            <file>$PROJ_DIR$\app\system_ctrl.c</file>
+            <file>$PROJ_DIR$\app\system_ctrl.h</file>
+            <file>$PROJ_DIR$\config\pin_map.h</file>
+            <file>$PROJ_DIR$\config\tm4c123gh6pm.h</file>
+            <file>$PROJ_DIR$\drivers\adc.h</file>
+            <file>$PROJ_DIR$\drivers\adc.c</file>
+            <file>$PROJ_DIR$\drivers\gpio.c</file>
+            <file>$PROJ_DIR$\drivers\pwm.c</file>
+            <file>$PROJ_DIR$\drivers\pwm.h</file>
+            <file>$PROJ_DIR$\drivers\systick.c</file>
+            <file>$PROJ_DIR$\drivers\gpio.h</file>
+            <file>$PROJ_DIR$\drivers\systick.h</file>
         </outputs>
         <file>
-            <name>$PROJ_DIR$\drivers\adc.c</name>
+            <name>$PROJ_DIR$\modules\relays.c</name>
             <outputs>
                 <tool>
                     <name>ICCARM</name>
-                    <file> 27</file>
+                    <file> 26</file>
                 </tool>
             </outputs>
             <inputs>
                 <tool>
                     <name>ICCARM</name>
-                    <file> 2 7 52 54 51 53 5 0 31</file>
+                    <file> 47 3 30 25 20 46 17 65 19</file>
                 </tool>
             </inputs>
         </file>
         <file>
-            <name>$PROJ_DIR$\app\system_ctrl.c</name>
+            <name>$PROJ_DIR$\modules\buzzer.c</name>
             <outputs>
                 <tool>
                     <name>ICCARM</name>
-                    <file> 17</file>
+                    <file> 10</file>
                 </tool>
             </outputs>
             <inputs>
                 <tool>
                     <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 3 4 31 22 39 34 20 40</file>
+                    <file> 47 3 30 25 20 46 17 57 58 65 40 34 21</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\Debug\Exe\tiva-code.out</name>
+            <outputs>
+                <tool>
+                    <name>ILINK</name>
+                    <file> 23</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ILINK</name>
+                    <file> 48 49 43 27 29 35 12 4 45 7 8 2 51 50 10 18 5 1 26 11 6</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\door.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 18</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 57 58 66 34</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motor.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 1</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 63 66 41</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\temperature.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 11</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 59 66 21</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\startup_ewarm.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 6</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 20 46 17 13 9</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\main.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 51</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 56</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motion_lamp.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 5</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 65 66 16</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\bluetooth.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 50</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 0 15</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\uart.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 2</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 58 0</file>
                 </tool>
             </inputs>
         </file>
@@ -102,7 +249,82 @@
             <inputs>
                 <tool>
                     <name>ICCARM</name>
-                    <file> 2 7 52 47 50 54 49 51 48 53 3 39 34 20 40</file>
+                    <file> 47 3 30 42 25 20 44 46 24 17 54 15 40 34 41 19 21</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\app\system_ctrl.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 12</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 54 56 59 66 15 40 34 16 41 19 21</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\adc.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 4</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 20 46 17 57 58 59</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\gpio.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 45</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 58 65</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\pwm.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 7</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 20 46 17 57 58 63</file>
+                </tool>
+            </inputs>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\systick.c</name>
+            <outputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 8</file>
+                </tool>
+            </outputs>
+            <inputs>
+                <tool>
+                    <name>ICCARM</name>
+                    <file> 47 3 30 25 20 46 17 58 66</file>
                 </tool>
             </inputs>
         </file>
@@ -111,166 +333,40 @@
             <outputs>
                 <tool>
                     <name>ILINK</name>
-                    <file> 9 43</file>
+                    <file> 28 23</file>
                 </tool>
             </outputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\Debug\Exe\tiva-code.out</name>
-            <outputs>
-                <tool>
-                    <name>ILINK</name>
-                    <file> 43</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ILINK</name>
-                    <file> 12 13 44 46 45 35 17 27 41 30 21 28 29 42 38 16 23</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\drivers\systick.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 30</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 0 22</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\modules\temperature.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 16</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 31 22 40</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\drivers\uart.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 21</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 0 26</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\drivers\gpio.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 41</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 0 32</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\modules\bluetooth.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 29</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 26 39</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\startup_ewarm.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 23</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 54 51 53 10 11</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\modules\door.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 42</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 5 0 22 34</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\modules\relays.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 38</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 2 7 52 50 54 51 53 32 20</file>
-                </tool>
-            </inputs>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\main.c</name>
-            <outputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 28</file>
-                </tool>
-            </outputs>
-            <inputs>
-                <tool>
-                    <name>ICCARM</name>
-                    <file> 4</file>
-                </tool>
-            </inputs>
         </file>
         <forcedrebuild>
-            <name>$PROJ_DIR$\drivers\adc.c</name>
+            <name>[MULTI_TOOL]</name>
+            <tool>ILINK</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>$PROJ_DIR$\modules\relays.c</name>
             <tool>ICCARM</tool>
         </forcedrebuild>
         <forcedrebuild>
-            <name>$PROJ_DIR$\app\system_ctrl.c</name>
+            <name>$PROJ_DIR$\modules\door.c</name>
+            <tool>ICCARM</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>$PROJ_DIR$\modules\temperature.c</name>
+            <tool>ICCARM</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>$PROJ_DIR$\startup_ewarm.c</name>
+            <tool>ICCARM</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>$PROJ_DIR$\main.c</name>
+            <tool>ICCARM</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>$PROJ_DIR$\modules\bluetooth.c</name>
+            <tool>ICCARM</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>$PROJ_DIR$\drivers\uart.c</name>
             <tool>ICCARM</tool>
         </forcedrebuild>
         <forcedrebuild>
@@ -278,15 +374,11 @@
             <tool>ICCARM</tool>
         </forcedrebuild>
         <forcedrebuild>
-            <name>$PROJ_DIR$\drivers\systick.c</name>
+            <name>$PROJ_DIR$\app\system_ctrl.c</name>
             <tool>ICCARM</tool>
         </forcedrebuild>
         <forcedrebuild>
-            <name>$PROJ_DIR$\modules\temperature.c</name>
-            <tool>ICCARM</tool>
-        </forcedrebuild>
-        <forcedrebuild>
-            <name>$PROJ_DIR$\drivers\uart.c</name>
+            <name>$PROJ_DIR$\drivers\adc.c</name>
             <tool>ICCARM</tool>
         </forcedrebuild>
         <forcedrebuild>
@@ -294,28 +386,8 @@
             <tool>ICCARM</tool>
         </forcedrebuild>
         <forcedrebuild>
-            <name>$PROJ_DIR$\modules\bluetooth.c</name>
+            <name>$PROJ_DIR$\drivers\systick.c</name>
             <tool>ICCARM</tool>
-        </forcedrebuild>
-        <forcedrebuild>
-            <name>$PROJ_DIR$\startup_ewarm.c</name>
-            <tool>ICCARM</tool>
-        </forcedrebuild>
-        <forcedrebuild>
-            <name>$PROJ_DIR$\modules\door.c</name>
-            <tool>ICCARM</tool>
-        </forcedrebuild>
-        <forcedrebuild>
-            <name>$PROJ_DIR$\modules\relays.c</name>
-            <tool>ICCARM</tool>
-        </forcedrebuild>
-        <forcedrebuild>
-            <name>$PROJ_DIR$\main.c</name>
-            <tool>ICCARM</tool>
-        </forcedrebuild>
-        <forcedrebuild>
-            <name>[MULTI_TOOL]</name>
-            <tool>ILINK</tool>
         </forcedrebuild>
         <forcedrebuild>
             <name>[REBUILD_ALL]</name>
@@ -327,6 +399,9 @@
         <forcedrebuild>
             <name>[MULTI_TOOL]</name>
             <tool>ILINK</tool>
+        </forcedrebuild>
+        <forcedrebuild>
+            <name>[REBUILD_ALL]</name>
         </forcedrebuild>
     </configuration>
 </project>

@@ -2880,6 +2880,12 @@
             <name>$PROJ_DIR$\drivers\gpio.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\drivers\pwm.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\drivers\pwm.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\drivers\systick.c</name>
         </file>
         <file>
@@ -2901,10 +2907,28 @@
             <name>$PROJ_DIR$\modules\bluetooth.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\modules\buzzer.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\buzzer.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\modules\door.c</name>
         </file>
         <file>
             <name>$PROJ_DIR$\modules\door.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motion_lamp.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motion_lamp.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motor.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motor.h</name>
         </file>
         <file>
             <name>$PROJ_DIR$\modules\relays.c</name>

@@ -2168,6 +2168,12 @@
             <name>$PROJ_DIR$\modules\door.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\modules\motion_lamp.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\modules\motion_lamp.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\modules\motor.c</name>
         </file>
         <file>

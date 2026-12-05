@@ -2,6 +2,7 @@
 #include "bluetooth.h"
 #include "buzzer.h"
 #include "door.h"
+#include "motion_lamp.h"
 #include "motor.h" 
 #include "relays.h"
 #include "temperature.h"
@@ -52,7 +53,9 @@ static void Protocol_HandleLine(const char *cmd) {
     int32_t value;
 
     if ((strcmp(cmd, "LAMP:1") == 0) || (strcmp(cmd, "LAMP:0") == 0)) {
-        Relays_SetLamp(cmd[5] == '1'); // index 5 is '1' or '0'
+        bool on = (cmd[5] == '1');
+        Relays_SetLamp(on); // index 5 is '1' or '0'
+        MotionLamp_OnManualCommand(on);
         Bluetooth_SendKeyValue("ACK", cmd);
     } else if ((strcmp(cmd, "PLUG:1") == 0) || (strcmp(cmd, "PLUG:0") == 0)) {
         Relays_SetPlug(cmd[5] == '1'); // index 5 is '1' or '0'
@@ -102,6 +105,7 @@ void Protocol_Process(void) {
     if (Door_ConsumeChanged(&flag)) Bluetooth_SendKeyValue("DOOR", flag ? "OPEN" : "CLOSED");
     if (Temp_ConsumeAlarmChanged(&flag)) Bluetooth_SendKeyValue("ALARM", flag ? "1" : "0");
     if (Buzzer_ConsumeStateChanged(&flag)) Bluetooth_SendKeyValue("BUZZER", flag ? "1" : "0");
+    if (MotionLamp_ConsumeStateChanged(&flag)) Bluetooth_SendKeyValue("LAMP", flag ? "1" : "0");
     if (Motor_ConsumeChanged()) {                           
         Bluetooth_SendKeyValue("MOTOR", Motor_StateText());
         Bluetooth_SendKeyInt("MPOS", Motor_GetPercent());
