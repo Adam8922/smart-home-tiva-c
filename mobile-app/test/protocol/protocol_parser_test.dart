@@ -70,6 +70,17 @@ void main() {
       expect((lampOff as LampStateChanged).isOn, isFalse);
     });
 
+    test('parses motion sensor control state (MOTION:1, MOTION:0)', () {
+      expect(
+        parser.parseLine('MOTION:1'),
+        const MotionSensorStateChanged(true),
+      );
+      expect(
+        parser.parseLine('MOTION:0'),
+        const MotionSensorStateChanged(false),
+      );
+    });
+
     test('parses power plug snapshot state (PLUG:1, PLUG:0)', () {
       final plugOn = parser.parseLine('PLUG:1');
       expect(plugOn, isA<PlugStateChanged>());
@@ -205,6 +216,14 @@ void main() {
       expect(offAck.targetBuzzerState, isFalse);
       expect(offAck.isRecognized, isTrue);
       expect(offAck, equals(const CommandAck.buzzer(false)));
+    });
+
+    test('parses motion sensor command ACKs', () {
+      final ack = parser.parseLine('ACK:MOTION:0') as CommandAck;
+      expect(ack.isMotionSensor, isTrue);
+      expect(ack.targetMotionSensorState, isFalse);
+      expect(ack.isRecognized, isTrue);
+      expect(ack, equals(const CommandAck.motionSensor(false)));
     });
 
     test('parses ACK:SEC:2 and ACK:BUZZER:2 as unrecognized ACKs', () {
@@ -382,6 +401,8 @@ void main() {
       expect(ProtocolCommands.securityOff, 'SEC:0');
       expect(ProtocolCommands.buzzerOn, 'BUZZER:1');
       expect(ProtocolCommands.buzzerOff, 'BUZZER:0');
+      expect(ProtocolCommands.setMotionSensorEnabled(true), 'MOTION:1');
+      expect(ProtocolCommands.setMotionSensorEnabled(false), 'MOTION:0');
       expect(ProtocolCommands.setSecurityMode(true), 'SEC:1');
       expect(ProtocolCommands.setSecurityMode(false), 'SEC:0');
       expect(ProtocolCommands.setBuzzer(true), 'BUZZER:1');
@@ -408,6 +429,9 @@ void main() {
       expect(ProtocolCommands.isRecognizedCommand('LAMP:0'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('PLUG:1'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('PLUG:0'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('MOTION:0'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('MOTION:1'), isTrue);
+      expect(ProtocolCommands.isRecognizedCommand('MOTION:2'), isFalse);
       expect(ProtocolCommands.isRecognizedCommand('LIMIT:42'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('SEC:1'), isTrue);
       expect(ProtocolCommands.isRecognizedCommand('SEC:0'), isTrue);

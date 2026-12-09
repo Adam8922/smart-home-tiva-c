@@ -47,10 +47,10 @@ final class WindowIntent extends VoiceIntent {
 
   @override
   String get displayLabel => switch (action) {
-        WindowAction.open => 'window opening',
-        WindowAction.close => 'window closing',
-        WindowAction.stop => 'window stopping',
-      };
+    WindowAction.open => 'window opening',
+    WindowAction.close => 'window closing',
+    WindowAction.stop => 'window stopping',
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -87,6 +87,30 @@ final class PlugIntent extends VoiceIntent {
 
   @override
   String toString() => 'PlugIntent(turnOn: $turnOn)';
+}
+
+/// Intent to enable or disable motion-triggered lamp control.
+final class MotionSensorIntent extends VoiceIntent {
+  final bool enable;
+
+  const MotionSensorIntent({required this.enable});
+
+  @override
+  String get displayLabel =>
+      enable ? 'enabling motion sensor' : 'disabling motion sensor';
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MotionSensorIntent &&
+          runtimeType == other.runtimeType &&
+          enable == other.enable;
+
+  @override
+  int get hashCode => enable.hashCode;
+
+  @override
+  String toString() => 'MotionSensorIntent(enable: $enable)';
 }
 
 /// Intent to set the smart home temperature threshold in degrees Celsius.
@@ -206,8 +230,11 @@ class VoiceIntentParser {
   static final RegExp _tempPattern = RegExp(
     r'\b(?:temps?|temperatures?|thresholds?|thermostat|limit)\b',
   );
+  static final RegExp _motionPattern = RegExp(
+    r'\b(?:motion(?:\s+(?:sensors?|control|detection|automation))?|pir|movement\s+sensors?)\b',
+  );
   static final RegExp _closeAllPattern = RegExp(
-    r'\b(?:(?:close|turn\s+off|switch\s+off|shut\s+off|power\s+off|shut\s+down|disable|kill)\s+(?:all|everything)|(?:all|everything)\s+off|(?:turn|switch|shut|power)\s+(?:all|everything)\s+(?:off|down))\b',
+    r'\b(?:(?:close|turn\s+(?:off|of)|switch\s+(?:off|of)|shut\s+(?:off|of)|power\s+(?:off|of)|shut\s+down|disable|kill)\s+(?:all|everything)|(?:all|everything)\s+off|(?:all|everything)\s+of\s*$|(?:turn|switch|shut|power)\s+(?:all|everything)\s+(?:off|down))\b',
   );
   static final RegExp _securityPattern = RegExp(
     r'\b(?:security|alarm)(?:\s+mode)?\b',
@@ -216,7 +243,7 @@ class VoiceIntentParser {
     r'\b(?:on|open|turn\s+on|switch\s+on|power\s+on|put\s+on|flip\s+on|flick\s+on|activate|start)\b',
   );
   static final RegExp _offActionPattern = RegExp(
-    r'\b(?:off|close|turn\s+off|switch\s+off|shut\s+off|shut\s+down|power\s+off|put\s+off|flip\s+off|flick\s+off|deactivate|stop|kill)\b',
+    r'\b(?:off|of|close|turn\s+(?:off|of)|switch\s+(?:off|of)|shut\s+(?:off|of)|shut\s+down|power\s+(?:off|of)|put\s+(?:off|of)|flip\s+(?:off|of)|flick\s+(?:off|of)|deactivate|stop|kill)\b',
   );
   static final RegExp _closeAllConflictingOnPattern = RegExp(
     r'\b(?:on|open|turn\s+on|switch\s+on|power\s+on|enable|arm|activate)\b',
@@ -228,7 +255,7 @@ class VoiceIntentParser {
     r'\b(?:disable|disarm)\b',
   );
   static final RegExp _onWordPattern = RegExp(r'\bon\b');
-  static final RegExp _offWordPattern = RegExp(r'\boff\b');
+  static final RegExp _offWordPattern = RegExp(r'\b(?:off|of)\b');
   static final RegExp _decimalPattern = RegExp(r'\d+\.\d+');
   static final RegExp _nonCelsiusPattern = RegExp(
     r'(?:\bfahrenheit\b|°\s*f\b|\bdegrees?\s*f\b|\b\d+\s*f\b)',
@@ -251,6 +278,7 @@ class VoiceIntentParser {
     final hasLamp = _lampPattern.hasMatch(normalized);
     final hasPlug = _plugPattern.hasMatch(normalized);
     final hasTemp = _tempPattern.hasMatch(normalized);
+    final hasMotion = _motionPattern.hasMatch(normalized);
     final hasCloseAll = _closeAllPattern.hasMatch(normalized);
     final hasSecurity = _securityPattern.hasMatch(normalized);
     final hasWindow = RegExp(r'\b(window|curtain)\b').hasMatch(normalized);
@@ -259,6 +287,7 @@ class VoiceIntentParser {
         (hasLamp ? 1 : 0) +
         (hasPlug ? 1 : 0) +
         (hasTemp ? 1 : 0) +
+        (hasMotion ? 1 : 0) +
         (hasCloseAll ? 1 : 0) +
         (hasSecurity ? 1 : 0) +
         (hasWindow ? 1 : 0);
@@ -273,7 +302,7 @@ class VoiceIntentParser {
       if (RegExp(r'\b(open|on)\b').hasMatch(normalized)) {
         return const WindowIntent(action: WindowAction.open);
       }
-      if (RegExp(r'\b(close|shut|off)\b').hasMatch(normalized)) {
+      if (RegExp(r'\b(close|shut|off|of)\b').hasMatch(normalized)) {
         return const WindowIntent(action: WindowAction.close);
       }
       return const Unrecognized();
@@ -294,6 +323,16 @@ class VoiceIntentParser {
       return enable == null
           ? const Unrecognized()
           : SecurityModeIntent(enable: enable);
+    }
+
+    if (hasMotion) {
+      final enable = _parseBinaryPolarity(
+        normalized,
+        includeSecurityVerbs: true,
+      );
+      return enable == null
+          ? const Unrecognized()
+          : MotionSensorIntent(enable: enable);
     }
 
     if (hasTemp) {

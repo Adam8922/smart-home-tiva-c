@@ -51,7 +51,7 @@ abstract class SpeechToTextService {
 /// OS-native [SpeechToTextService] backed by `package:speech_to_text`.
 class OsSpeechToTextService implements SpeechToTextService {
   static const String defaultLocaleId = 'en_US';
-  static const Duration defaultListenFor = Duration(seconds: 10);
+  static const Duration defaultListenFor = Duration(seconds: 30);
   static const Duration defaultPauseFor = Duration(seconds: 3);
 
   final SpeechToText _speech;

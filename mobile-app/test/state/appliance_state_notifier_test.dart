@@ -38,6 +38,8 @@ void main() {
       expect(state.isSecurityModeInFlight, isFalse);
       expect(state.isBuzzerActive, isFalse);
       expect(state.isBuzzerInFlight, isFalse);
+      expect(state.isMotionSensorEnabled, isTrue);
+      expect(state.isMotionSensorInFlight, isFalse);
       expect(state.isSecurityBreachActive, isFalse);
       expect(state.isAnyInFlight, isFalse);
       expect(state.errorMessage, isNull);
@@ -110,6 +112,7 @@ void main() {
         'TEMP:27.4',
         'LIMIT:35',
         'ALARM:0',
+        'MOTION:0',
       ]);
 
       await connectFuture;
@@ -122,6 +125,7 @@ void main() {
       expect(notifier.state.temperature, 27.4);
       expect(notifier.state.temperatureLimit, 35);
       expect(notifier.state.isAlarmActive, isFalse);
+      expect(notifier.state.isMotionSensorEnabled, isFalse);
 
       expect(statusTransitions, [
         ConnectionStatus.connecting,
@@ -219,6 +223,19 @@ void main() {
       expect(result, isTrue);
       expect(notifier.state.isLampInFlight, isFalse);
       expect(notifier.state.isLampOn, isFalse);
+    });
+
+    test('setMotionSensorEnabled waits for matching ACK before committing', () async {
+      final future = notifier.setMotionSensorEnabled(false);
+
+      expect(notifier.state.isMotionSensorInFlight, isTrue);
+      expect(notifier.state.isMotionSensorEnabled, isTrue);
+      expect(transport.sentLines, ['MOTION:0']);
+
+      transport.emitIncomingLine('ACK:MOTION:0');
+      expect(await future, isTrue);
+      expect(notifier.state.isMotionSensorInFlight, isFalse);
+      expect(notifier.state.isMotionSensorEnabled, isFalse);
     });
 
     test('setPlug(true) sets inFlight, stays false until ACK:PLUG:1 commits state', () async {

@@ -5,7 +5,7 @@ import 'package:mobile_app/state/appliance_state_notifier.dart';
 import 'package:mobile_app/voice/speech_to_text_service.dart';
 import 'package:mobile_app/voice/voice_intent_parser.dart';
 
-/// UI and execution state for the tap-to-listen voice command flow.
+/// UI and execution state for the press-and-hold voice command flow.
 sealed class VoiceCommandState {
   const VoiceCommandState();
 }
@@ -22,7 +22,7 @@ final class VoiceListening extends VoiceCommandState {
   const VoiceListening({this.partialTranscript = ''});
 }
 
-/// 2-second grace period after a valid intent is parsed, allowing cancellation.
+/// A parsed intent is dispatched immediately after speech capture ends.
 final class VoicePendingExecution extends VoiceCommandState {
   final VoiceIntent intent;
 
@@ -38,9 +38,12 @@ final class VoiceError extends VoiceCommandState {
   const VoiceError({required this.message});
 }
 
-/// Coordinates [SpeechToTextService], [VoiceIntentParser], the 2-second
-/// pending execution countdown, and dispatch to [ApplianceStateNotifier].
+/// Coordinates [SpeechToTextService], [VoiceIntentParser], and dispatch to
+/// [ApplianceStateNotifier] when the user releases the microphone button.
 class VoiceCommandController extends ChangeNotifier {
+  static const Duration finalTranscriptTimeout = Duration(milliseconds: 800);
+
+  /// Kept for constructor compatibility; commands no longer wait before dispatch.
   static const Duration defaultPendingDuration = Duration(seconds: 2);
   static const Duration defaultErrorDuration = Duration(seconds: 3);
 
@@ -54,8 +57,12 @@ class VoiceCommandController extends ChangeNotifier {
   bool _initialized = false;
   bool _isInitializing = false;
   bool _disposed = false;
+  bool _pushToTalkActive = false;
+  bool _stopAfterStart = false;
   int _operationEpoch = 0;
-  Timer? _pendingTimer;
+  String? _finalTranscript;
+  Completer<String>? _finalResultCompleter;
+  bool _isStopping = false;
   Timer? _errorTimer;
 
   VoiceCommandController({
@@ -68,32 +75,56 @@ class VoiceCommandController extends ChangeNotifier {
 
   VoiceCommandState get state => _state;
 
-  /// Handles taps on the center circular microphone/cancel button.
-  Future<void> onMicButtonPressed() async {
-    if (_disposed || _isInitializing) return;
+  /// Starts capturing speech while the microphone button is held.
+  void onPushToTalkPressed() {
+    if (_disposed ||
+        _isInitializing ||
+        _pushToTalkActive ||
+        (_state is! VoiceIdle && _state is! VoiceError)) {
+      return;
+    }
 
-    switch (_state) {
-      case VoiceListening():
-        await speechService.cancelListening();
-        if (!_disposed && _state is VoiceListening) {
-          _setState(const VoiceIdle());
-        }
-      case VoicePendingExecution():
-        _pendingTimer?.cancel();
-        _pendingTimer = null;
-        _setState(const VoiceIdle());
-      case VoiceIdle() || VoiceError():
-        await _startListening();
+    _pushToTalkActive = true;
+    _stopAfterStart = false;
+    _finalTranscript = null;
+    _finalResultCompleter = null;
+    _isStopping = false;
+    _errorTimer?.cancel();
+    _errorTimer = null;
+    unawaited(_startListening());
+  }
+
+  /// Stops capturing and executes the recognized command immediately.
+  void onPushToTalkReleased() {
+    if (_disposed || !_pushToTalkActive) return;
+    _pushToTalkActive = false;
+
+    if (_isInitializing) {
+      _stopAfterStart = true;
+      return;
+    }
+    unawaited(_stopListeningAndProcess());
+  }
+
+  /// Compatibility toggle for callers that still use a single tap callback.
+  Future<void> onMicButtonPressed() async {
+    if (_pushToTalkActive) {
+      onPushToTalkReleased();
+    } else {
+      onPushToTalkPressed();
     }
   }
 
-  /// Cancels any active listening session or pending/error timers (e.g., on
-  /// app backgrounding).
+  /// Cancels any active listening session or error timer (e.g., on app
+  /// backgrounding).
   void cancelActiveOperations() {
     if (_disposed) return;
     _operationEpoch++;
-    _pendingTimer?.cancel();
-    _pendingTimer = null;
+    _pushToTalkActive = false;
+    _stopAfterStart = false;
+    _finalTranscript = null;
+    _finalResultCompleter = null;
+    _isStopping = false;
     _errorTimer?.cancel();
     _errorTimer = null;
 
@@ -130,6 +161,7 @@ class VoiceCommandController extends ChangeNotifier {
         }
       }
 
+      if (!_pushToTalkActive) return;
       _setState(const VoiceListening());
       await speechService.startListening(
         onFinalResult: _handleFinalResult,
@@ -137,6 +169,9 @@ class VoiceCommandController extends ChangeNotifier {
       );
       if (_disposed || epoch != _operationEpoch) {
         unawaited(speechService.cancelListening());
+      } else if (_stopAfterStart || !_pushToTalkActive) {
+        _stopAfterStart = false;
+        await _stopListeningAndProcess();
       }
     } catch (error) {
       if (!_disposed && epoch == _operationEpoch) {
@@ -159,18 +194,76 @@ class VoiceCommandController extends ChangeNotifier {
 
     final trimmed = transcript.trim();
     if (trimmed.isEmpty) {
-      _setError('Speech recognition error: empty transcript');
+      if (!_pushToTalkActive) {
+        _setError('Speech recognition error: empty transcript');
+      }
       return;
     }
 
-    final parsed = parser.parse(trimmed);
+    _finalTranscript = trimmed;
+    final resultCompleter = _finalResultCompleter;
+    if (resultCompleter != null && !resultCompleter.isCompleted) {
+      resultCompleter.complete(trimmed);
+    }
+    if (!_pushToTalkActive && !_isStopping) {
+      _processTranscript(trimmed);
+    }
+  }
+
+  Future<void> _stopListeningAndProcess() async {
+    if (_isStopping || _state is! VoiceListening) return;
+    _isStopping = true;
+    final resultCompleter = Completer<String>();
+    _finalResultCompleter = resultCompleter;
+    try {
+      if (speechService.isListening) {
+        await speechService.stopListening();
+      }
+    } catch (error) {
+      if (!_disposed && _state is VoiceListening) {
+        _setError('Speech recognition error: $error');
+      }
+      _isStopping = false;
+      _finalResultCompleter = null;
+      return;
+    }
+
+    try {
+      if (_finalTranscript == null) {
+        try {
+          await resultCompleter.future.timeout(finalTranscriptTimeout);
+        } on TimeoutException {
+          // Use the latest partial result if the platform never sends a final one.
+        }
+      }
+
+      if (_disposed || _state is! VoiceListening) return;
+      final listeningState = _state as VoiceListening;
+      final transcript =
+          _finalTranscript ?? listeningState.partialTranscript.trim();
+      if (transcript.isEmpty) {
+        _setError(
+          'No speech detected. Hold the mic while speaking, then release.',
+        );
+        return;
+      }
+      _processTranscript(transcript);
+    } finally {
+      _isStopping = false;
+      if (identical(_finalResultCompleter, resultCompleter)) {
+        _finalResultCompleter = null;
+      }
+    }
+  }
+
+  void _processTranscript(String transcript) {
+    if (_disposed || _state is! VoiceListening) return;
+    _finalTranscript = null;
+    final parsed = parser.parse(transcript.trim());
     switch (parsed) {
       case VoiceIntent():
-        _pendingTimer?.cancel();
         _setState(VoicePendingExecution(intent: parsed));
-        _pendingTimer = Timer(pendingDuration, () {
-          unawaited(_executePendingIntent());
-        });
+        unawaited(_executePendingIntent());
       case OutOfRange(:final message):
         _setError(message);
       case Unrecognized():
@@ -188,7 +281,6 @@ class VoiceCommandController extends ChangeNotifier {
     final current = _state;
     if (_disposed || current is! VoicePendingExecution) return;
 
-    _pendingTimer = null;
     _setState(const VoiceIdle());
 
     final bool success;
@@ -197,6 +289,8 @@ class VoiceCommandController extends ChangeNotifier {
         success = await applianceNotifier.setLamp(turnOn);
       case PlugIntent(:final turnOn):
         success = await applianceNotifier.setPlug(turnOn);
+      case MotionSensorIntent(:final enable):
+        success = await applianceNotifier.setMotionSensorEnabled(enable);
       case TemperatureThresholdIntent(:final celsius):
         success = await applianceNotifier.setLimit(celsius);
       case CloseAllIntent():
@@ -220,8 +314,11 @@ class VoiceCommandController extends ChangeNotifier {
   }
 
   void _setError(String message) {
-    _pendingTimer?.cancel();
-    _pendingTimer = null;
+    _pushToTalkActive = false;
+    _stopAfterStart = false;
+    _finalTranscript = null;
+    _finalResultCompleter = null;
+    _isStopping = false;
     _errorTimer?.cancel();
     _setState(VoiceError(message: message));
     _errorTimer = Timer(errorDuration, () {
@@ -240,8 +337,11 @@ class VoiceCommandController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _pendingTimer?.cancel();
-    _pendingTimer = null;
+    _pushToTalkActive = false;
+    _stopAfterStart = false;
+    _finalTranscript = null;
+    _finalResultCompleter = null;
+    _isStopping = false;
     _errorTimer?.cancel();
     _errorTimer = null;
     if (speechService.isListening || _state is VoiceListening) {

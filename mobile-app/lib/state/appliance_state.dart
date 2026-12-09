@@ -47,6 +47,12 @@ class ApplianceState {
   /// Whether an outbound buzzer command is currently in flight awaiting ACK.
   final bool isBuzzerInFlight;
 
+  /// Whether motion-triggered lamp control is enabled on the controller.
+  final bool isMotionSensorEnabled;
+
+  /// Whether a motion sensor control command is waiting for its ACK.
+  final bool isMotionSensorInFlight;
+
   /// Whether a door-breach security alert is currently active.
   final bool isSecurityBreachActive;
 
@@ -80,6 +86,8 @@ class ApplianceState {
     this.isSecurityModeInFlight = false,
     this.isBuzzerActive = false,
     this.isBuzzerInFlight = false,
+    this.isMotionSensorEnabled = true,
+    this.isMotionSensorInFlight = false,
     this.isSecurityBreachActive = false,
     this.motorState = MotorState.closed,
     this.motorPercent = 0,
@@ -104,6 +112,8 @@ class ApplianceState {
         isSecurityModeInFlight = false,
         isBuzzerActive = false,
         isBuzzerInFlight = false,
+        isMotionSensorEnabled = true,
+        isMotionSensorInFlight = false,
         isSecurityBreachActive = false,
         motorState = MotorState.closed,
         motorPercent = 0,
@@ -121,6 +131,7 @@ class ApplianceState {
       isLimitInFlight ||
       isSecurityModeInFlight ||
       isBuzzerInFlight ||
+      isMotionSensorInFlight ||
       isMotorInFlight;
 
   /// Creates a copy of this state with the given fields replaced by new values.
@@ -141,6 +152,8 @@ class ApplianceState {
     bool? isSecurityModeInFlight,
     bool? isBuzzerActive,
     bool? isBuzzerInFlight,
+    bool? isMotionSensorEnabled,
+    bool? isMotionSensorInFlight,
     bool? isSecurityBreachActive,
     MotorState? motorState,
     int? motorPercent,
@@ -166,6 +179,10 @@ class ApplianceState {
           isSecurityModeInFlight ?? this.isSecurityModeInFlight,
       isBuzzerActive: isBuzzerActive ?? this.isBuzzerActive,
       isBuzzerInFlight: isBuzzerInFlight ?? this.isBuzzerInFlight,
+      isMotionSensorEnabled:
+          isMotionSensorEnabled ?? this.isMotionSensorEnabled,
+      isMotionSensorInFlight:
+          isMotionSensorInFlight ?? this.isMotionSensorInFlight,
       isSecurityBreachActive:
           isSecurityBreachActive ?? this.isSecurityBreachActive,
       motorState: motorState ?? this.motorState,
@@ -195,6 +212,8 @@ class ApplianceState {
           isSecurityModeInFlight == other.isSecurityModeInFlight &&
           isBuzzerActive == other.isBuzzerActive &&
           isBuzzerInFlight == other.isBuzzerInFlight &&
+          isMotionSensorEnabled == other.isMotionSensorEnabled &&
+          isMotionSensorInFlight == other.isMotionSensorInFlight &&
           isSecurityBreachActive == other.isSecurityBreachActive &&
           motorState == other.motorState &&
           motorPercent == other.motorPercent &&
@@ -203,7 +222,7 @@ class ApplianceState {
           errorMessage == other.errorMessage;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
         temperature,
         doorState,
         isAlarmActive,
@@ -218,15 +237,17 @@ class ApplianceState {
         isSecurityModeInFlight,
         isBuzzerActive,
         isBuzzerInFlight,
+        isMotionSensorEnabled,
+        isMotionSensorInFlight,
         isSecurityBreachActive,
         motorState,
         motorPercent,
         isMotorInFlight,
         connectionStatus,
         errorMessage,
-      );
+      ]);
 
   @override
   String toString() =>
-      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), breach: $isSecurityBreachActive, motor: $motorState ($motorPercent%, inFlight: $isMotorInFlight), status: $connectionStatus, error: $errorMessage)';
+      'ApplianceState(temp: $temperature, door: $doorState, alarm: $isAlarmActive, limit: $temperatureLimit, lamp: $isLampOn (inFlight: $isLampInFlight), plug: $isPlugOn (inFlight: $isPlugInFlight), limitInFlight: $isLimitInFlight, sec: $isSecurityModeEnabled (inFlight: $isSecurityModeInFlight), buzzer: $isBuzzerActive (inFlight: $isBuzzerInFlight), motionSensor: $isMotionSensorEnabled (inFlight: $isMotionSensorInFlight), breach: $isSecurityBreachActive, motor: $motorState ($motorPercent%, inFlight: $isMotorInFlight), status: $connectionStatus, error: $errorMessage)';
 }

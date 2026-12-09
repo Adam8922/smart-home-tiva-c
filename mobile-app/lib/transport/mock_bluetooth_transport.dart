@@ -30,6 +30,7 @@ class MockBluetoothTransport implements BluetoothTransport {
   String doorState;
   bool securityMode;
   bool buzzerState;
+  bool motionSensorEnabled;
   bool get alarmState => currentTemp > currentLimit;
 
   MockBluetoothTransport({
@@ -43,6 +44,7 @@ class MockBluetoothTransport implements BluetoothTransport {
     this.doorState = 'CLOSED',
     this.securityMode = false,
     this.buzzerState = false,
+    this.motionSensorEnabled = true,
   }) : _incomingController = StreamController<String>.broadcast(sync: true);
 
   @override
@@ -156,6 +158,7 @@ class MockBluetoothTransport implements BluetoothTransport {
       emitIncomingLine('ALARM:${alarmState ? 1 : 0}');
       emitIncomingLine('SEC:${securityMode ? 1 : 0}');
       emitIncomingLine('BUZZER:${buzzerState ? 1 : 0}');
+      emitIncomingLine('MOTION:${motionSensorEnabled ? 1 : 0}');
       return;
     }
 
@@ -194,6 +197,15 @@ class MockBluetoothTransport implements BluetoothTransport {
       if (stateStr == '1' || stateStr == '0') {
         buzzerState = stateStr == '1';
         emitIncomingLine('ACK:BUZZER:$stateStr');
+      }
+      return;
+    }
+
+    if (command.startsWith('MOTION:')) {
+      final stateStr = command.substring(7);
+      if (stateStr == '1' || stateStr == '0') {
+        motionSensorEnabled = stateStr == '1';
+        emitIncomingLine('ACK:MOTION:$stateStr');
       }
       return;
     }

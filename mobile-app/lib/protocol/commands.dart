@@ -10,6 +10,8 @@ abstract final class ProtocolCommands {
   static const String securityOff = 'SEC:0';
   static const String buzzerOn = 'BUZZER:1';
   static const String buzzerOff = 'BUZZER:0';
+  static const String motionSensorOn = 'MOTION:1';
+  static const String motionSensorOff = 'MOTION:0';
   static const String motorOpen = 'MOTOR:OPEN';
   static const String motorClose = 'MOTOR:CLOSE';
   static const String motorStop = 'MOTOR:STOP';
@@ -32,6 +34,10 @@ abstract final class ProtocolCommands {
 
   /// Builds a command string to activate or silence the hardware buzzer.
   static String setBuzzer(bool active) => active ? buzzerOn : buzzerOff;
+
+  /// Builds a command to enable or disable motion-triggered lamp control.
+  static String setMotionSensorEnabled(bool enabled) =>
+      enabled ? motionSensorOn : motionSensorOff;
 
   /// Builds a command string to set the temperature alert limit in degrees Celsius.
   static String setLimit(int limit) => 'LIMIT:$limit';
@@ -58,6 +64,8 @@ abstract final class ProtocolCommands {
         command == securityOff ||
         command == buzzerOn ||
         command == buzzerOff ||
+        command == motionSensorOn ||
+        command == motionSensorOff ||
         command == motorOpen ||
         command == motorClose ||
         command == motorStop ||

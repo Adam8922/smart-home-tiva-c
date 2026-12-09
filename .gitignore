@@ -41,3 +41,22 @@ mobile-app/android/app/release/
 
 # Widget Preview related
 mobile-app/.widget_preview/
+
+# IAR build, browse, debug, and programming output
+tiva-code/Debug/
+tiva-code/tiva-code.dep
+tiva-code/settings/*.crun
+tiva-code/settings/*.wsdt
+tiva-code/settings/*.dbgd*
+tiva-code/settings/*.dnx
+tiva-code/settings/*.Debug.cspy.*
+tiva-code/settings/*.Debug.*.xcl
+
+# GNU ARM firmware build output
+tiva-code/build-gcc/
+
+# Local GNU ARM build setup
+tiva-code/Makefile
+tiva-code/linker_gcc.ld
+tiva-code/reset_gcc.c
+tiva-code/startup_gcc.S

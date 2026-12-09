@@ -196,8 +196,24 @@ void main() {
           'ALARM:0',
           'SEC:1',
           'BUZZER:1',
+          'MOTION:1',
         ]),
       );
+
+      await sub.cancel();
+    });
+
+    test('autoAck updates motion sensor control and acknowledges it', () async {
+      transport.autoAck = true;
+      await transport.connect('00:14:03:05:5A:B1');
+
+      final received = <String>[];
+      final sub = transport.incomingLines.listen(received.add);
+
+      await transport.send('MOTION:0\n');
+
+      expect(transport.motionSensorEnabled, isFalse);
+      expect(received, ['ACK:MOTION:0']);
 
       await sub.cancel();
     });

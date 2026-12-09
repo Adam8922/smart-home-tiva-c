@@ -142,6 +142,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
           isLimitInFlight: false,
           isSecurityModeInFlight: false,
           isBuzzerInFlight: false,
+          isMotionSensorInFlight: false,
         ),
       );
     }
@@ -213,6 +214,15 @@ class ApplianceStateNotifier extends ChangeNotifier {
     }
     final cmd = _BuzzerCommand(false);
     return _enqueue(cmd);
+  }
+
+  /// Enables or disables motion-triggered lamp control on the board.
+  Future<bool> setMotionSensorEnabled(bool enabled) {
+    if (!_state.connectionStatus.isConnected) {
+      _setError('Cannot send command: not connected.');
+      return Future.value(false);
+    }
+    return _enqueue(_MotionSensorCommand(enabled));
   }
 
   /// Commands the window servo motor to open fully (100%).
@@ -475,6 +485,10 @@ class ApplianceStateNotifier extends ChangeNotifier {
       if (!_state.isLampInFlight) {
         _updateState(_state.copyWith(isLampOn: event.isOn));
       }
+    } else if (event is MotionSensorStateChanged) {
+      if (!_state.isMotionSensorInFlight) {
+        _updateState(_state.copyWith(isMotionSensorEnabled: event.isEnabled));
+      }
     } else if (event is PlugStateChanged) {
       if (!_state.isPlugInFlight) {
         _updateState(_state.copyWith(isPlugOn: event.isOn));
@@ -628,6 +642,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
         isLimitInFlight: false,
         isSecurityModeInFlight: false,
         isBuzzerInFlight: false,
+        isMotionSensorInFlight: false,
       ),
     );
   }
@@ -646,6 +661,7 @@ class ApplianceStateNotifier extends ChangeNotifier {
           isLimitInFlight: false,
           isSecurityModeInFlight: false,
           isBuzzerInFlight: false,
+          isMotionSensorInFlight: false,
         ),
       );
     }
@@ -909,6 +925,43 @@ class _BuzzerCommand extends _QueuedCommand {
   @override
   void applyRollback(ApplianceStateNotifier notifier) {
     notifier._updateState(notifier.state.copyWith(isBuzzerInFlight: false));
+  }
+}
+
+class _MotionSensorCommand extends _QueuedCommand {
+  final bool enabled;
+
+  _MotionSensorCommand(this.enabled);
+
+  @override
+  String get wireCommand => ProtocolCommands.setMotionSensorEnabled(enabled);
+
+  @override
+  bool matchesAck(CommandAck ack) =>
+      ack.isMotionSensor && ack.targetMotionSensorState == enabled;
+
+  @override
+  void applyInFlight(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isMotionSensorInFlight: true, clearError: true),
+    );
+  }
+
+  @override
+  void applySuccess(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(
+        isMotionSensorEnabled: enabled,
+        isMotionSensorInFlight: false,
+      ),
+    );
+  }
+
+  @override
+  void applyRollback(ApplianceStateNotifier notifier) {
+    notifier._updateState(
+      notifier.state.copyWith(isMotionSensorInFlight: false),
+    );
   }
 }
 

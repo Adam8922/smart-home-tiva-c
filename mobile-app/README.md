@@ -6,6 +6,9 @@ A Flutter app for monitoring and controlling the Tiva C smart-home controller ov
 
 - **Controls & Sensors dashboard:** View live temperature and door-contact state, with a prominent over-temperature warning and haptic alert.
 - **Appliance controls:** Switch the 220 V lamp and power plug relays on or off. Changes are reflected after the controller acknowledges the command.
+- **Motion control:** Enable or disable motion-triggered lamp automation. Disabling it leaves the lamp in its current state.
+- **Voice commands:** Hold the microphone button while speaking, then release to send commands for the lamp, plug, motion sensor, window, temperature threshold, all relays, or security mode. For example, say “turn the motion sensor off” or “enable motion control.” “Of” is also accepted as a transcription of “off.”
+- **Window control:** Open, close, stop, or set the window position from a dedicated control screen.
 - **Temperature alert limit:** Set the threshold from **15 °C to 50 °C**.
 - **Door event history:** Review the 20 most recent open/closed transitions, shown newest first. History is saved locally and can be cleared from the app.
 - **Bluetooth connection settings:** Choose a paired device, connect or disconnect, view connection status, and request a controller state sync.
@@ -41,6 +44,6 @@ flutter test
 
 The bottom navigation bar contains three sections:
 
-1. **Controls** — sensor readings, temperature limit, alarm, and relay switches.
+1. **Controls** — sensor readings, temperature limit, alarm, relay and motion controls, and a window-control shortcut.
 2. **Door Logs** — recent door transitions and the clear-history action.
 3. **Bluetooth** — paired-device selection, connection controls, state sync, and simulator tools.

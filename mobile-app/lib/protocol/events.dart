@@ -111,6 +111,10 @@ class CommandAck extends ApplianceEvent {
   const CommandAck.buzzer(bool state)
       : command = state ? 'BUZZER:1' : 'BUZZER:0';
 
+  /// Convenience constructor for motion sensor control ACK.
+  const CommandAck.motionSensor(bool enabled)
+      : command = enabled ? 'MOTION:1' : 'MOTION:0';
+
   /// Convenience constructor for temperature limit ACK.
   CommandAck.limit(int limit) : command = 'LIMIT:$limit';
 
@@ -125,6 +129,9 @@ class CommandAck extends ApplianceEvent {
 
   /// Returns true if this acknowledgement corresponds to a buzzer command.
   bool get isBuzzer => command == 'BUZZER:1' || command == 'BUZZER:0';
+
+  /// Returns true if this ACK corresponds to motion sensor control.
+  bool get isMotionSensor => command == 'MOTION:1' || command == 'MOTION:0';
 
   /// Returns true if this acknowledgement corresponds to a limit update command.
   bool get isLimit => RegExp(r'^LIMIT:[0-9]+$').hasMatch(command);
@@ -151,6 +158,13 @@ class CommandAck extends ApplianceEvent {
     return null;
   }
 
+  /// Returns target motion sensor enabled state, or null for other commands.
+  bool? get targetMotionSensorState {
+    if (command == 'MOTION:1') return true;
+    if (command == 'MOTION:0') return false;
+    return null;
+  }
+
   /// Returns target temperature limit integer if this is a limit command, or null otherwise.
   int? get targetLimit {
     final match = RegExp(r'^LIMIT:([0-9]+)$').firstMatch(command);
@@ -160,9 +174,14 @@ class CommandAck extends ApplianceEvent {
     return null;
   }
 
-  /// Returns true if this ACK matches one of the recognized commands (LAMP, PLUG, LIMIT, SEC, BUZZER).
+  /// Returns true if this ACK matches a supported control command.
   bool get isRecognized =>
-      isLamp || isPlug || isLimit || isSecurityMode || isBuzzer;
+      isLamp ||
+      isPlug ||
+      isLimit ||
+      isSecurityMode ||
+      isBuzzer ||
+      isMotionSensor;
 
   @override
   bool operator ==(Object other) =>
@@ -216,6 +235,26 @@ class LampStateChanged extends ApplianceEvent {
 
   @override
   String toString() => 'LampStateChanged(isOn: $isOn)';
+}
+
+/// Motion sensor automation enable state reported by the controller.
+class MotionSensorStateChanged extends ApplianceEvent {
+  final bool isEnabled;
+
+  const MotionSensorStateChanged(this.isEnabled);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MotionSensorStateChanged &&
+          runtimeType == other.runtimeType &&
+          isEnabled == other.isEnabled;
+
+  @override
+  int get hashCode => isEnabled.hashCode;
+
+  @override
+  String toString() => 'MotionSensorStateChanged(isEnabled: $isEnabled)';
 }
 
 /// Power plug relay physical state report received during status snapshot or update.

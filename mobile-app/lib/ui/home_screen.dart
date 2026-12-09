@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   VoiceCommandController? _voiceController;
   SpeechToTextService? _resolvedSpeechService;
   ApplianceStateNotifier? _resolvedNotifier;
+  int? _voicePointer;
 
   @override
   void initState() {
@@ -133,14 +134,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
       body: const ControlsSensorsScreen(),
-      bottomNavigationBar: _buildBottomBar(context),
+      floatingActionButton: _buildVoiceControls(context),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 
-  Widget _buildBottomBar(BuildContext context) {
+  Widget _buildVoiceControls(BuildContext context) {
     final controller = _voiceController;
     if (controller == null) {
-      return _buildBottomBarWithState(
+      return _buildVoiceControlsWithState(
         context,
         const VoiceIdle(),
         enabled: false,
@@ -148,34 +150,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     return ListenableBuilder(
       listenable: controller,
-      builder: (context, _) =>
-          _buildBottomBarWithState(context, controller.state, enabled: true),
+      builder: (context, _) => _buildVoiceControlsWithState(
+        context,
+        controller.state,
+        enabled: true,
+      ),
     );
   }
 
-  Widget _buildBottomBarWithState(
+  Widget _buildVoiceControlsWithState(
     BuildContext context,
     VoiceCommandState voiceState, {
     required bool enabled,
   }) {
     final banner = _buildVoiceStatusBanner(context, voiceState);
 
-    return SafeArea(
-      top: false,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ?banner,
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Center(
-              child: _buildVoiceCommandButton(
-                context,
-                voiceState,
-                enabled: enabled,
-              ),
-            ),
-          ),
+          if (banner != null) const SizedBox(height: 8),
+          _buildVoiceCommandButton(context, voiceState, enabled: enabled),
         ],
       ),
     );
@@ -206,8 +203,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ? AppTheme.primarySeed
             : colorScheme.onPrimaryContainer;
       case VoicePendingExecution(:final displayLabel):
-        text = displayLabel;
-        icon = Icons.schedule;
+        text = 'Sending $displayLabel...';
+        icon = Icons.bolt;
         backgroundColor = isLight
             ? AppTheme.primarySeed
             : colorScheme.secondaryContainer;
@@ -271,14 +268,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final colorScheme = theme.colorScheme;
     final isLight = theme.brightness == Brightness.light;
     final IconData icon;
-    final String tooltip;
+    final String semanticLabel;
     final Color backgroundColor;
     final Color foregroundColor;
 
     switch (state) {
       case VoiceIdle() || VoiceError():
         icon = Icons.mic;
-        tooltip = 'Voice Command';
+        semanticLabel = 'Hold to talk';
         backgroundColor = enabled
             ? (isLight ? AppTheme.primarySeed : colorScheme.primary)
             : (isLight
@@ -291,37 +288,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   : colorScheme.onSurfaceVariant);
       case VoiceListening():
         icon = Icons.mic;
-        tooltip = 'Stop Listening';
+        semanticLabel = 'Release to execute';
         backgroundColor = isLight
             ? AppTheme.alarmActiveColor
             : colorScheme.error;
         foregroundColor = isLight ? AppTheme.lightSurface : colorScheme.onError;
       case VoicePendingExecution():
-        icon = Icons.close;
-        tooltip = 'Cancel';
-        backgroundColor = isLight
-            ? AppTheme.alarmActiveColor
-            : colorScheme.error;
-        foregroundColor = isLight ? AppTheme.lightSurface : colorScheme.onError;
+        icon = Icons.hourglass_bottom;
+        semanticLabel = 'Executing command';
+        backgroundColor = isLight ? AppTheme.primarySeed : colorScheme.primary;
+        foregroundColor = isLight
+            ? AppTheme.lightSurface
+            : colorScheme.onPrimary;
     }
 
     return SizedBox(
       key: const Key('voice_command_button'),
       width: 64,
       height: 64,
-      child: Tooltip(
-        message: tooltip,
+      child: Semantics(
+        label: semanticLabel,
+        button: true,
         child: Material(
           color: backgroundColor,
-          shape: const CircleBorder(
-            side: BorderSide(color: Colors.white, width: 3),
-          ),
+          shape: const CircleBorder(),
           elevation: enabled ? 4 : 0,
           shadowColor: backgroundColor.withValues(alpha: 0.35),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: enabled
-                ? () => _voiceController?.onMicButtonPressed()
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: enabled
+                ? (event) {
+                    if (_voicePointer != null) return;
+                    _voicePointer = event.pointer;
+                    _voiceController?.onPushToTalkPressed();
+                  }
+                : null,
+            onPointerUp: enabled
+                ? (event) {
+                    if (event.pointer != _voicePointer) return;
+                    _voicePointer = null;
+                    _voiceController?.onPushToTalkReleased();
+                  }
+                : null,
+            onPointerCancel: enabled
+                ? (event) {
+                    if (event.pointer != _voicePointer) return;
+                    _voicePointer = null;
+                    _voiceController?.onPushToTalkReleased();
+                  }
                 : null,
             child: Center(child: Icon(icon, color: foregroundColor, size: 30)),
           ),

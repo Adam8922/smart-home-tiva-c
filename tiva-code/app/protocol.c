@@ -25,6 +25,7 @@ static void Protocol_SendStatus(void) {
     Bluetooth_SendKeyValue("ALARM", Temp_IsAlarm() ? "1" : "0");
     Bluetooth_SendKeyValue("SEC", Buzzer_IsSecurityEnabled() ? "1" : "0");
     Bluetooth_SendKeyValue("BUZZER", Buzzer_IsActive() ? "1" : "0");
+    Bluetooth_SendKeyValue("MOTION", MotionLamp_IsEnabled() ? "1" : "0");
     Bluetooth_SendKeyValue("MOTOR", Motor_StateText());
     Bluetooth_SendKeyInt("MPOS", Motor_GetPercent());
 }
@@ -69,6 +70,9 @@ static void Protocol_HandleLine(const char *cmd) {
         Bluetooth_SendKeyValue("ACK", cmd);
     } else if ((strcmp(cmd, "BUZZER:1") == 0) || (strcmp(cmd, "BUZZER:0") == 0)) {
         Buzzer_SetActive(cmd[7] == '1');
+        Bluetooth_SendKeyValue("ACK", cmd);
+    } else if ((strcmp(cmd, "MOTION:1") == 0) || (strcmp(cmd, "MOTION:0") == 0)) {
+        MotionLamp_SetEnabled(cmd[7] == '1');
         Bluetooth_SendKeyValue("ACK", cmd);
     } else if (strcmp(cmd, "MOTOR:OPEN") == 0) {
         Motor_Open();

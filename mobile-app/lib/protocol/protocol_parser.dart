@@ -14,6 +14,7 @@ class ProtocolParser {
   static final RegExp _ackRegex = RegExp(r'^ACK:(.+)$');
   static final RegExp _limitRegex = RegExp(r'^LIMIT:([0-9]+)$');
   static final RegExp _lampRegex = RegExp(r'^LAMP:([01])$');
+  static final RegExp _motionSensorRegex = RegExp(r'^MOTION:([01])$');
   static final RegExp _plugRegex = RegExp(r'^PLUG:([01])$');
   static final RegExp _secRegex = RegExp(r'^SEC:([01])$');
   static final RegExp _buzzerRegex = RegExp(r'^BUZZER:([01])$');
@@ -88,35 +89,41 @@ class ProtocolParser {
         return LampStateChanged(flagStr == '1');
       }
 
-      // 7. Power Plug Relay Status Snapshot: PLUG:<0|1>
+      // 7. Motion Sensor Control State: MOTION:<0|1>
+      final motionSensorMatch = _motionSensorRegex.firstMatch(trimmed);
+      if (motionSensorMatch != null) {
+        return MotionSensorStateChanged(motionSensorMatch.group(1) == '1');
+      }
+
+      // 8. Power Plug Relay Status Snapshot: PLUG:<0|1>
       final plugMatch = _plugRegex.firstMatch(trimmed);
       if (plugMatch != null) {
         final flagStr = plugMatch.group(1)!;
         return PlugStateChanged(flagStr == '1');
       }
 
-      // 8. Security Mode Status: SEC:<0|1>
+      // 9. Security Mode Status: SEC:<0|1>
       final secMatch = _secRegex.firstMatch(trimmed);
       if (secMatch != null) {
         final flagStr = secMatch.group(1)!;
         return SecurityModeStateChanged(flagStr == '1');
       }
 
-      // 9. Buzzer Status: BUZZER:<0|1>
+      // 10. Buzzer Status: BUZZER:<0|1>
       final buzzerMatch = _buzzerRegex.firstMatch(trimmed);
       if (buzzerMatch != null) {
         final flagStr = buzzerMatch.group(1)!;
         return BuzzerStateChanged(flagStr == '1');
       }
 
-      // 10. Window Motor State: MOTOR:<OPENING|CLOSING|OPEN|CLOSED|STOPPED>
+      // 11. Window Motor State: MOTOR:<OPENING|CLOSING|OPEN|CLOSED|STOPPED>
       final motorMatch = _motorRegex.firstMatch(trimmed);
       if (motorMatch != null) {
         final stateStr = motorMatch.group(1)!;
         return MotorStateChanged(_parseMotorState(stateStr));
       }
 
-      // 11. Window Motor Position: MPOS:<0-100>
+      // 12. Window Motor Position: MPOS:<0-100>
       final mposMatch = _mposRegex.firstMatch(trimmed);
       if (mposMatch != null) {
         final percent = int.tryParse(mposMatch.group(1)!);

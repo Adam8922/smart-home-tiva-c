@@ -5,8 +5,8 @@
  *
  * Wiring  : HC-05 TXD -> PB0 (U1Rx), HC-05 RXD <- PB1 (U1Tx), 9600 baud
  * Protocol: ASCII lines ending in '\n' (a '\r' immediately before it is ignored)
- *   App -> board : LAMP:1/0, PLUG:1/0, LIMIT:<n>, STATUS?
- *   Board -> app : TEMP:27.5, DOOR:OPEN/CLOSED, ALARM:1/0, ACK:<command>
+ *   App -> board : LAMP:1/0, PLUG:1/0, MOTION:1/0, LIMIT:<n>, STATUS?
+ *   Board -> app : TEMP:27.5, DOOR:OPEN/CLOSED, ALARM:1/0, MOTION:1/0, ACK:<command>
  *
  * This module only moves lines in and out. Parsing the commands and building
  * the replies is done in protocol.c

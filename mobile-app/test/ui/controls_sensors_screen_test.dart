@@ -52,6 +52,7 @@ void main() {
       String door = 'CLOSED',
       bool securityMode = false,
       bool buzzer = false,
+      bool motionEnabled = true,
     }) async {
       transport.currentTemp = temp;
       transport.currentLimit = limit;
@@ -60,6 +61,7 @@ void main() {
       transport.doorState = door;
       transport.securityMode = securityMode;
       transport.buzzerState = buzzer;
+      transport.motionSensorEnabled = motionEnabled;
       await notifier.connect('00:14:03:05:5A:B1');
     }
 
@@ -124,11 +126,13 @@ void main() {
       expect(find.text('ON/OFF Switch'), findsOneWidget);
       expect(find.text('Wall outlet'), findsOneWidget);
       expect(find.text('Door sensor'), findsOneWidget);
+      expect(find.text('Motion Sensor'), findsOneWidget);
+      expect(find.text('Window'), findsOneWidget);
       expect(find.text('PA2'), findsNothing);
       expect(find.text('PA3'), findsNothing);
       expect(find.text('Reed sensor (PB2)'), findsNothing);
 
-      expect(find.text('OFF'), findsNWidgets(2));
+      expect(find.text('OFF'), findsNWidgets(3));
       final lampBox = tester
           .widget<Container>(find.byKey(const Key('lamp_relay_card')))
           .decoration as BoxDecoration;
@@ -138,14 +142,20 @@ void main() {
       expect(lampBox.color, AppTheme.lightSurface);
       expect(plugBox.color, AppTheme.lightSurface);
 
-      // All 4 device cards have identical width and height
+      // All six dashboard controls have identical width and height
       final tempSize = tester.getSize(find.byKey(const Key('temperature_card')));
       final doorSize = tester.getSize(find.byKey(const Key('door_status_card')));
       final lampSize = tester.getSize(find.byKey(const Key('lamp_relay_card')));
       final plugSize = tester.getSize(find.byKey(const Key('plug_relay_card')));
+      final motionSize =
+          tester.getSize(find.byKey(const Key('motion_sensor_card')));
+      final windowSize =
+          tester.getSize(find.byKey(const Key('window_navigation_card')));
       expect(doorSize, tempSize);
       expect(lampSize, tempSize);
       expect(plugSize, tempSize);
+      expect(motionSize, tempSize);
+      expect(windowSize, tempSize);
 
       // Tap temperature_card to navigate to TemperatureThresholdScreen
       await tester.tap(find.byKey(const Key('temperature_card')));
@@ -160,6 +170,61 @@ void main() {
       final setLimitBtn = tester
           .widget<ElevatedButton>(find.byKey(const Key('set_limit_button')));
       expect(setLimitBtn.onPressed, isNotNull);
+    });
+
+    testWidgets(
+        'motion control toggles and window card opens dedicated controls',
+        (tester) async {
+      await connectWithState();
+      await tester.pumpWidget(createTestScreen());
+      await tester.pumpAndSettle();
+
+      transport.autoAck = false;
+      transport.clearSentLines();
+
+      final motionCard = find.byKey(const Key('motion_sensor_card'));
+      await tester.ensureVisible(motionCard);
+      await tester.tap(motionCard);
+      await tester.pump();
+
+      expect(transport.sentLines, ['MOTION:0']);
+      expect(notifier.state.isMotionSensorInFlight, isTrue);
+      expect(notifier.state.isMotionSensorEnabled, isTrue);
+      transport.emitIncomingLine('ACK:MOTION:0');
+      await tester.pumpAndSettle();
+      expect(notifier.state.isMotionSensorEnabled, isFalse);
+
+      final windowCard = find.byKey(const Key('window_navigation_card'));
+      await tester.ensureVisible(windowCard);
+      await tester.tap(windowCard);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('window_control_screen')), findsOneWidget);
+      expect(find.byKey(const Key('window_open_button')), findsOneWidget);
+      expect(find.byKey(const Key('window_stop_button')), findsOneWidget);
+      expect(find.byKey(const Key('window_close_button')), findsOneWidget);
+      expect(find.byKey(const Key('window_position_slider')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('window_open_button')));
+      await tester.pump();
+      expect(transport.sentLines, ['MOTION:0', 'MOTOR:OPEN']);
+      transport.emitIncomingLine('ACK:MOTOR:OPEN');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('window_stop_button')));
+      await tester.pump();
+      expect(transport.sentLines, ['MOTION:0', 'MOTOR:OPEN', 'MOTOR:STOP']);
+      transport.emitIncomingLine('ACK:MOTOR:STOP');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('window_close_button')));
+      await tester.pump();
+      expect(
+        transport.sentLines,
+        ['MOTION:0', 'MOTOR:OPEN', 'MOTOR:STOP', 'MOTOR:CLOSE'],
+      );
+      transport.emitIncomingLine('ACK:MOTOR:CLOSE');
+      await tester.pumpAndSettle();
     });
 
     testWidgets(
@@ -536,8 +601,15 @@ void main() {
 
       expect(notifier.state.isLampOn, isTrue);
       expect(notifier.state.isPlugOn, isFalse);
-      expect(find.byKey(const Key('dashboard_error_banner')), findsOneWidget);
+      final errorBanner = find.byKey(const Key('dashboard_error_banner'));
+      expect(errorBanner, findsOneWidget);
       expect(find.text('Command timed out: LAMP:0'), findsOneWidget);
+      expect(
+        tester.getRect(errorBanner).bottom,
+        lessThanOrEqualTo(
+          tester.getSize(find.byKey(const Key('controls_sensors_screen'))).height,
+        ),
+      );
     });
 
     testWidgets(

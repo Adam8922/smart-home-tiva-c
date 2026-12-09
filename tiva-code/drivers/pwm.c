@@ -37,27 +37,28 @@ void PWM_Servo_Init(uint16_t pulse_us)
     /* 2. PWM clock divider: SysClk / 16 = 1 MHz */
     SYSCTL_RCC_R = (SYSCTL_RCC_R & ~(uint32_t)SYSCTL_RCC_PWMDIV_M) | SYSCTL_RCC_USEPWMDIV | SYSCTL_RCC_PWMDIV_16;
 
-    /* 3. Route PB4 to M0PWM2 */
+    /* 3. Route PB5 to M0PWM3 */
+    SERVO_GPIO_DIR_R   |= SERVO_PWM_PIN;            /* output pin             */
     SERVO_GPIO_AMSEL_R &= ~SERVO_PWM_PIN;           /* no analog              */
     SERVO_GPIO_AFSEL_R |= SERVO_PWM_PIN;            /* alternate function     */
-    SERVO_GPIO_PCTL_R   = (SERVO_GPIO_PCTL_R & ~SERVO_PCTL_MASK) | SERVO_PCTL_M0PWM2;      /* function 4 = M0PWM2    */
+    SERVO_GPIO_PCTL_R   = (SERVO_GPIO_PCTL_R & ~SERVO_PCTL_MASK) | SERVO_PCTL_M0PWM3;      /* function 4 = M0PWM3    */
     SERVO_GPIO_DEN_R   |= SERVO_PWM_PIN;            /* digital enable         */
 
     /* 4. Generator 1 (it owns M0PWM2/M0PWM3), disabled while configuring */
-    PWM0_1_CTL_R  = 0u;                             /* count-down mode        */
-    PWM0_1_GENA_R = PWM_1_GENA_ACTLOAD_ONE          /* HIGH at LOAD           */
-                  | PWM_1_GENA_ACTCMPAD_ZERO;       /* LOW at CMPA (down)     */
+    PWM0_1_CTL_R  = 0u;                             /* immediate update while stopped */
+    PWM0_1_GENB_R = PWM_1_GENB_ACTLOAD_ONE          /* HIGH at LOAD           */
+                  | PWM_1_GENB_ACTCMPBD_ZERO;       /* LOW at CMPB (down)     */
     PWM0_1_LOAD_R = PWM_LOAD_VALUE;                 /* 20 ms period           */
-    PWM0_1_CMPA_R = PWM_PulseToCmp(pulse_us);       /* initial pulse          */
+    PWM0_1_CMPB_R = PWM_PulseToCmp(pulse_us);       /* initial pulse          */
 
-    /* 5. Start the generator and enable the pin output */
-    PWM0_1_CTL_R  |= PWM_1_CTL_ENABLE;
-    PWM0_ENABLE_R |= PWM_ENABLE_PWM2EN;
+    /* 5. Start the generator (sync CMPB updates at counter=0) and enable output */
+    PWM0_1_CTL_R  = PWM_1_CTL_CMPBUPD | PWM_1_CTL_ENABLE;
+    PWM0_ENABLE_R |= PWM_ENABLE_PWM3EN;
 }
 
 void PWM_Servo_SetPulseUs(uint16_t pulse_us)
 {
     /* CMPA is double-buffered: the new value is used when the counter
      * reaches 0, i.e. at the end of the current period.               */
-    PWM0_1_CMPA_R = PWM_PulseToCmp(pulse_us);
+    PWM0_1_CMPB_R = PWM_PulseToCmp(pulse_us);
 }
