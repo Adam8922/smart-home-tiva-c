@@ -3,21 +3,18 @@
 
 #include <stdint.h>
 
-/* Hardware PWM for a hobby servo on PB5 (M0PWM3).
- * PWM clock = SysClk / 16 = 1 MHz, so 1 count = 1 microsecond
- * Period = 20000 us (50 Hz), the frame rate every hobby servo expects */
+/* Hardware PWM for a hobby servo on PB6 (M0PWM0).
+ * PWM clock = SysClk / 16 = 1 MHz; period = 20 ms (50 Hz). */
 
 #define PWM_SERVO_PERIOD_US   20000u
 
 /**
- * Start a 50 Hz PWM on PB5.
- * pulse_us: initial high time in microseconds (pulse width which its max value is 20000 us thats why we only need 16bits).
+ * Start a 50 Hz servo PWM on PB6 with the requested high pulse width.
  */
-void PWM_Servo_Init(uint16_t pulse_us); //the initial position a motor takes with every reset of the board (closed)
+void PWM_Servo_Init(uint16_t pulse_us);
 
 /**
- * Change the high time. Takes effect at the start of the next period,
- * so the output never glitches.
+ * Update the servo pulse width. The change takes effect at the next period.
  */
 void PWM_Servo_SetPulseUs(uint16_t pulse_us);
 

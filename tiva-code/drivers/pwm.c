@@ -3,7 +3,7 @@
 #include "tm4c123gh6pm.h"
 #include <stdint.h>
 
-/* Assumes SysClk = 16 MHz (SYSTEM_CLOCK_HZ). /16 gives a 1 MHz PWM clock. */
+/* SysClk is 16 MHz; /16 gives a 1 MHz PWM clock (one count = 1 us). */
 #define PWM_LOAD_VALUE   (PWM_SERVO_PERIOD_US - 1u)   /* 19999 -> 20 ms */
 #define PWM_PULSE_MIN    100u                         /* keep CMPA valid */
 #define PWM_PULSE_MAX    (PWM_LOAD_VALUE - 1u)
@@ -34,31 +34,32 @@ void PWM_Servo_Init(uint16_t pulse_us)
     while ((SYSCTL_PRPWM_R & SYSCTL_PRPWM_R0) == 0u){}
     while ((SYSCTL_PRGPIO_R & SERVO_GPIO_PR) == 0u){}
 
-    /* 2. PWM clock divider: SysClk / 16 = 1 MHz */
+    /* Select SysClk / 16 for 1 MHz PWM timing. */
     SYSCTL_RCC_R = (SYSCTL_RCC_R & ~(uint32_t)SYSCTL_RCC_PWMDIV_M) | SYSCTL_RCC_USEPWMDIV | SYSCTL_RCC_PWMDIV_16;
 
-    /* 3. Route PB5 to M0PWM3 */
+    /* 3. Route PB6 to M0PWM0 */
     SERVO_GPIO_DIR_R   |= SERVO_PWM_PIN;            /* output pin             */
     SERVO_GPIO_AMSEL_R &= ~SERVO_PWM_PIN;           /* no analog              */
     SERVO_GPIO_AFSEL_R |= SERVO_PWM_PIN;            /* alternate function     */
-    SERVO_GPIO_PCTL_R   = (SERVO_GPIO_PCTL_R & ~SERVO_PCTL_MASK) | SERVO_PCTL_M0PWM3;      /* function 4 = M0PWM3    */
+    SERVO_GPIO_PCTL_R   = (SERVO_GPIO_PCTL_R & ~SERVO_PCTL_MASK) | SERVO_PCTL_M0PWM0;
     SERVO_GPIO_DEN_R   |= SERVO_PWM_PIN;            /* digital enable         */
 
-    /* 4. Generator 1 (it owns M0PWM2/M0PWM3), disabled while configuring */
-    PWM0_1_CTL_R  = 0u;                             /* immediate update while stopped */
-    PWM0_1_GENB_R = PWM_1_GENB_ACTLOAD_ONE          /* HIGH at LOAD           */
-                  | PWM_1_GENB_ACTCMPBD_ZERO;       /* LOW at CMPB (down)     */
-    PWM0_1_LOAD_R = PWM_LOAD_VALUE;                 /* 20 ms period           */
-    PWM0_1_CMPB_R = PWM_PulseToCmp(pulse_us);       /* initial pulse          */
+    /* 4. Generator 0 output A drives M0PWM0. */
+    PWM0_0_CTL_R  = 0u;
+    PWM0_0_GENA_R = PWM_0_GENA_ACTLOAD_ONE
+                  | PWM_0_GENA_ACTCMPAD_ZERO;
+    PWM0_0_LOAD_R = PWM_LOAD_VALUE;
+    PWM0_0_CMPA_R = PWM_PulseToCmp(pulse_us);
 
-    /* 5. Start the generator (sync CMPB updates at counter=0) and enable output */
-    PWM0_1_CTL_R  = PWM_1_CTL_CMPBUPD | PWM_1_CTL_ENABLE;
-    PWM0_ENABLE_R |= PWM_ENABLE_PWM3EN;
+    /* CMPAUPD=0 selects local synchronization; setting it would require
+     * an explicit PWM0_SYNC request before compare updates take effect. */
+    PWM0_0_CTL_R  = PWM_0_CTL_ENABLE;
+    PWM0_ENABLE_R |= PWM_ENABLE_PWM0EN;
 }
 
 void PWM_Servo_SetPulseUs(uint16_t pulse_us)
 {
     /* CMPA is double-buffered: the new value is used when the counter
      * reaches 0, i.e. at the end of the current period.               */
-    PWM0_1_CMPB_R = PWM_PulseToCmp(pulse_us);
+    PWM0_0_CMPA_R = PWM_PulseToCmp(pulse_us);
 }

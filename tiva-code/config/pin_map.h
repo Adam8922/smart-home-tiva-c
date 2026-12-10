@@ -88,7 +88,7 @@
 #define TEMP_LED_RED_PIN      (1U << 7)  /* PA7: Breadboard Temperature Red LED (active high) */
 #define TEMP_LED_RED_PIN_NUM  7U
 
-// Servo signal: PB5 = M0PWM3 (PWM module 0, generator 1, output B)
+// Servo signal: PB6 = M0PWM0 (PWM module 0, generator 0, output A)
 #define SERVO_GPIO_RCGC       SYSCTL_RCGCGPIO_R1
 #define SERVO_GPIO_PR         SYSCTL_PRGPIO_R1
 #define SERVO_GPIO_DIR_R      GPIO_PORTB_DIR_R
@@ -96,7 +96,7 @@
 #define SERVO_GPIO_PCTL_R     GPIO_PORTB_PCTL_R
 #define SERVO_GPIO_AMSEL_R    GPIO_PORTB_AMSEL_R
 #define SERVO_GPIO_DEN_R      GPIO_PORTB_DEN_R
-#define SERVO_PWM_PIN         (1U << 5)   /* PB5: servo signal (orange/yellow wire) */
-#define SERVO_PCTL_MASK       0x00F00000U /* PMC5 field (bits 23:20) to reset any old value */
-#define SERVO_PCTL_M0PWM3     0x00400000U /* function 4 on PB5 = M0PWM3            */
+#define SERVO_PWM_PIN         (1U << 6)   /* PB6: servo/PWM signal */
+#define SERVO_PCTL_MASK       0x0F000000U /* PMC6 field (bits 27:24) */
+#define SERVO_PCTL_M0PWM0     0x04000000U /* function 4 on PB6 = M0PWM0 */
 #endif
