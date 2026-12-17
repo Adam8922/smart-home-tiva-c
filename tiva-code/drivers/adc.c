@@ -1,6 +1,15 @@
 #include "adc.h"
-#include "pin_map.h"
 #include "tm4c123gh6pm.h"
+
+/* Temperature Sensor (GPIO Port E, ADC0) */
+#define TEMP_GPIO_RCGC    SYSCTL_RCGCGPIO_R4
+#define TEMP_GPIO_PR      SYSCTL_PRGPIO_R4
+#define TEMP_GPIO_DIR_R   GPIO_PORTE_DIR_R
+#define TEMP_GPIO_AFSEL_R GPIO_PORTE_AFSEL_R
+#define TEMP_GPIO_DEN_R   GPIO_PORTE_DEN_R
+#define TEMP_GPIO_AMSEL_R GPIO_PORTE_AMSEL_R
+#define TEMP_SENSOR_PIN   (1U << 3) /* PE3 (AIN0): LM35 OUT */
+#define TEMP_ADC_CHANNEL  0U        /* ADC0 analog input channel AIN0 */
 
 #define SS3_BIT           (1U << 3)
 

@@ -2108,9 +2108,6 @@
     <group>
         <name>config</name>
         <file>
-            <name>$PROJ_DIR$\config\pin_map.h</name>
-        </file>
-        <file>
             <name>$PROJ_DIR$\config\tm4c123gh6pm.h</name>
         </file>
     </group>

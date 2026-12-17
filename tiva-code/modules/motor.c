@@ -130,11 +130,6 @@ uint8_t Motor_GetPercent(void)
     return (uint8_t)((done * 100 + (span / 2)) / span);
 }
 
-Motor_Motion_t Motor_GetMotion(void)
-{
-    return s_motion;
-}
-
 const char *Motor_StateText(void)
 {
     if (s_motion == MOTOR_OPENING)

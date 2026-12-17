@@ -1,7 +1,18 @@
 #include "pwm.h"
-#include "pin_map.h"
 #include "tm4c123gh6pm.h"
 #include <stdint.h>
+
+/* Servo signal: PB6 = M0PWM0 (PWM module 0, generator 0, output A) */
+#define SERVO_GPIO_RCGC   SYSCTL_RCGCGPIO_R1
+#define SERVO_GPIO_PR     SYSCTL_PRGPIO_R1
+#define SERVO_GPIO_DIR_R  GPIO_PORTB_DIR_R
+#define SERVO_GPIO_AFSEL_R GPIO_PORTB_AFSEL_R
+#define SERVO_GPIO_PCTL_R GPIO_PORTB_PCTL_R
+#define SERVO_GPIO_AMSEL_R GPIO_PORTB_AMSEL_R
+#define SERVO_GPIO_DEN_R  GPIO_PORTB_DEN_R
+#define SERVO_PWM_PIN     (1U << 6)   /* PB6: servo/PWM signal */
+#define SERVO_PCTL_MASK   0x0F000000U /* PMC6 field (bits 27:24) */
+#define SERVO_PCTL_M0PWM0 0x04000000U /* function 4 on PB6 = M0PWM0 */
 
 /* SysClk is 16 MHz; /16 gives a 1 MHz PWM clock (one count = 1 us). */
 #define PWM_LOAD_VALUE   (PWM_SERVO_PERIOD_US - 1u)   /* 19999 -> 20 ms */

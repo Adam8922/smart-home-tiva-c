@@ -32,7 +32,6 @@ void Motor_Stop(void);                  /* stop where it is now                 
 void Motor_SetPercent(int32_t percent); /* go to 0..100 % (clamped)             */
 
 uint8_t        Motor_GetPercent(void);
-Motor_Motion_t Motor_GetMotion(void);
 const char    *Motor_StateText(void);   /* OPEN, CLOSED, OPENING, CLOSING, STOPPED */
 
 bool Motor_ConsumeChanged(void);        /* true once after every state change   */

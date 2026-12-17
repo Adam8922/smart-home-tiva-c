@@ -19,8 +19,6 @@ typedef enum
 
 void GPIO_PortA_InitPin(uint8_t pin, GPIO_Direction_t dir, GPIO_Pull_t pull);
 void GPIO_PortA_WritePin(uint8_t pin, bool high);
-bool GPIO_PortA_ReadPin(uint8_t pin);
-void GPIO_PortA_TogglePin(uint8_t pin);
 /* Motion sensor input using (PE1) */
 void GPIO_MotionInput_Init(void);
 bool GPIO_MotionInput_Read(void);

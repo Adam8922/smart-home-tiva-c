@@ -146,12 +146,6 @@ void Bluetooth_Update(void)
     }
 }
 
-bool Bluetooth_HasLine(void)
-{
-    Bluetooth_CheckRxFault();
-    return s_line_ready;
-}
-
 bool Bluetooth_ConsumeLine(char *line_out, uint8_t out_size)
 {
     uint8_t i;
@@ -180,17 +174,6 @@ bool Bluetooth_ConsumeLine(char *line_out, uint8_t out_size)
     s_line_len = 0u;
     s_line_ready = false;
     return true;
-}
-
-void Bluetooth_SendString(const char *str)
-{
-    UART1_WriteString(str);
-}
-
-void Bluetooth_SendLine(const char *line)
-{
-    UART1_WriteString(line);
-    UART1_WriteByte((uint8_t)'\n');
 }
 
 void Bluetooth_SendKeyValue(const char *key, const char *value)
@@ -230,9 +213,4 @@ void Bluetooth_SendKeyFixed1(const char *key, int32_t value_x10)
     UART1_WriteByte((uint8_t)'.');
     UART1_WriteByte((uint8_t)('0' + (magnitude % 10u)));
     UART1_WriteByte((uint8_t)'\n');
-}
-
-bool Bluetooth_TxIdle(void)
-{
-    return UART1_TxIdle();
 }

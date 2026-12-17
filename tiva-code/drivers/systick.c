@@ -36,14 +36,6 @@ bool SysTick_Elapsed(uint32_t start_ms, uint32_t period_ms) // show if the perio
     return (uint32_t)(SysTick_Millis() - start_ms) >= period_ms;
 }
 
-void SysTick_DelayMs(uint32_t delay_ms)
-{
-    uint32_t start = SysTick_Millis();
-    while (!SysTick_Elapsed(start, delay_ms))
-    {
-    }
-}
-
 // called by the NVIC (Nested Vectored Interrupt Controller) every 1 ms
 void SysTick_Handler(void)
 {

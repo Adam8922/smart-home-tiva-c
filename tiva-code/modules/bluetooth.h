@@ -45,9 +45,6 @@ void Bluetooth_Init(uint32_t sys_clk_hz);
  */
 void Bluetooth_Update(void);
 
-/** return: true if a complete line is waiting (not consumed yet) */
-bool Bluetooth_HasLine(void);
-
 /**
  * Take the received line, if any
  * line_out: buffer for the line, '\0'-terminated, without '\r'/'\n'
@@ -56,12 +53,6 @@ bool Bluetooth_HasLine(void);
  * returns false and keeps the line for retry; no truncated command is returned
  */
 bool Bluetooth_ConsumeLine(char *line_out, uint8_t out_size);
-
-/** Send text as is (no newline added) */
-void Bluetooth_SendString(const char *str);
-
-/** Send text followed by '\n', e.g. Bluetooth_SendLine("DOOR:OPEN") */
-void Bluetooth_SendLine(const char *line);
 
 /** Send "<key>:<value>\n", e.g. ("ALARM", "1") -> "ALARM:1\n" */
 void Bluetooth_SendKeyValue(const char *key, const char *value);
@@ -74,8 +65,5 @@ void Bluetooth_SendKeyInt(const char *key, int32_t value);
  * in printf: ("TEMP", 275) -> "TEMP:27.5\n", ("TEMP", -5) -> "TEMP:-0.5\n"
  */
 void Bluetooth_SendKeyFixed1(const char *key, int32_t value_x10);
-
-/** return: true when queued text has finished hardware transmission */
-bool Bluetooth_TxIdle(void);
 
 #endif 

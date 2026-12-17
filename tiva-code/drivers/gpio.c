@@ -72,28 +72,6 @@ void GPIO_PortA_WritePin(uint8_t pin, bool high)
     }
 }
 
-bool GPIO_PortA_ReadPin(uint8_t pin)
-{
-    if (pin > 7u)
-    {
-        return false;
-    }
-
-    uint32_t pin_mask = (1u << pin);
-    return (GPIO_PORTA_DATA_R & pin_mask) != 0u; // true if HIGH, false if LOW
-}
-
-void GPIO_PortA_TogglePin(uint8_t pin)
-{
-    if (pin > 7u)
-    {
-        return;
-    }
-
-    uint32_t pin_mask = (1u << pin);
-    GPIO_PORTA_DATA_R ^= pin_mask; // XOR (^=): flips 0->1 or 1->0 on just this bit!
-}
-
 void GPIO_MotionInput_Init(void)
 {
     /* Enable clock to GPIO Port E and wait until ready */

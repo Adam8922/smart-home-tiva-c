@@ -47,24 +47,12 @@ void UART1_WriteByte(uint8_t byte);
 /** queue a '\0' erminated string for sending (the '\0' is not sent) */
 void UART1_WriteString(const char *str);
 
-/** return: true when the software queue and hardware transmitter are idle*/
-bool UART1_TxIdle(void);
-
 /**
  * Take one received byte from the RX buffer (non-blocking)
  * byte_out: where to store the byte
  * return: true if a byte was read, false if nothing was waiting
  */
 bool UART1_ReadByte(uint8_t *byte_out);
-
-/** return: number of received bytes waiting in the RX buffer */
-uint16_t UART1_RxAvailable(void);
-
-/**
- * Diagnostic count of RX losses/error events since last call
- * May count an error and its discarded byte separately, Resets counter only
- */
-uint32_t UART1_ConsumeRxDropped(void);
 
 /** Flush queued RX data after a detected loss; return true if recovered
  *  The caller must discard through the next newline before accepting commands */

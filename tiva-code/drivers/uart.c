@@ -49,7 +49,6 @@ static volatile uint8_t  s_tx_buf[UART1_TX_BUFFER_SIZE];
 static volatile uint16_t s_tx_head = 0u;
 static volatile uint16_t s_tx_tail = 0u;
 
-static volatile uint32_t s_rx_dropped = 0u;
 static volatile bool s_rx_fault = false; /* stop queuing after a lost byte */
 
 /*----------------------------- Private functions ---------------------------*/
@@ -137,7 +136,6 @@ void UART1_Init(uint32_t sys_clk_hz, uint32_t baud)
     s_rx_tail = 0u;
     s_tx_head = 0u;
     s_tx_tail = 0u;
-    s_rx_dropped = 0u;
     s_rx_fault = false;
 
     UART1_CTL_R  |= UART_CTL_UARTEN | UART_CTL_TXE | UART_CTL_RXE;
@@ -181,12 +179,6 @@ void UART1_WriteString(const char *str)
     }
 }
 
-bool UART1_TxIdle(void)
-{
-    return (s_tx_head == s_tx_tail) &&
-        ((UART1_FR_R & UART_FR_BUSY) == 0u);
-}
-
 bool UART1_ReadByte(uint8_t *byte_out)
 {
     if ((byte_out == 0) || (s_rx_head == s_rx_tail))
@@ -197,23 +189,6 @@ bool UART1_ReadByte(uint8_t *byte_out)
     *byte_out = s_rx_buf[s_rx_tail & RX_MASK];
     s_rx_tail++;
     return true;
-}
-
-uint16_t UART1_RxAvailable(void)
-{
-    return (uint16_t)(s_rx_head - s_rx_tail);
-}
-
-uint32_t UART1_ConsumeRxDropped(void)
-{
-    uint32_t dropped;
-
-    UART1_IrqDisable();
-    dropped = s_rx_dropped;
-    s_rx_dropped = 0u;
-    UART1_IrqEnable();
-
-    return dropped;
 }
 
 /* Atomically discard queued bytes after any loss. The parser must then
@@ -243,7 +218,6 @@ void UART1_Handler(void)
                 UART_MIS_PEMIS | UART_MIS_BEMIS)) != 0u)
     {
         s_rx_fault = true;
-        s_rx_dropped++;
         UART1_ECR_R = 0u;
     }
 
@@ -255,7 +229,6 @@ void UART1_Handler(void)
         if ((data & UART_DR_ERROR_BITS) != 0u)
         {
             /* Corrupted byte (framing/parity/break/overrun): drop it */
-            s_rx_dropped++;
             s_rx_fault = true;
             UART1_ECR_R = 0u;
         }
@@ -266,8 +239,7 @@ void UART1_Handler(void)
         }
         else
         {
-            s_rx_dropped++; /* full or waiting for recovery */
-            s_rx_fault = true;
+            s_rx_fault = true; /* full or waiting for recovery */
         }
     }
 

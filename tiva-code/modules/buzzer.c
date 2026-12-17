@@ -1,9 +1,16 @@
 #include "buzzer.h"
 #include "door.h"
 #include "gpio.h"
-#include "pin_map.h"
 #include "temperature.h"
+#include "tm4c123gh6pm.h"
 #include <stdbool.h>
+
+/* Buzzer (PA5) and external Red LEDs (PA6 Security, PA7 Temperature) */
+#define BUZZER_GPIO_DR8R_R   GPIO_PORTA_DR8R_R
+#define BUZZER_PIN           (1U << 5) /* PA5: Buzzer + (or NPN driver base) */
+#define BUZZER_PIN_NUM       5U
+#define SEC_LED_RED_PIN_NUM  6U        /* PA6: Breadboard Security Red LED (active high) */
+#define TEMP_LED_RED_PIN_NUM 7U        /* PA7: Breadboard Temperature Red LED (active high) */
 
 static bool s_security_enabled = false;
 static bool s_active = false;          // security buzzer state
