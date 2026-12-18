@@ -5,15 +5,15 @@
 #include <stdint.h>
 
 /* Door (GPIO Port A) */
-#define DOOR_GPIO_RCGC    SYSCTL_RCGCGPIO_R0
-#define DOOR_GPIO_PR      SYSCTL_PRGPIO_R0
-#define DOOR_GPIO_DATA_R  GPIO_PORTA_DATA_R
-#define DOOR_GPIO_DIR_R   GPIO_PORTA_DIR_R
-#define DOOR_GPIO_AFSEL_R GPIO_PORTA_AFSEL_R
-#define DOOR_GPIO_PUR_R   GPIO_PORTA_PUR_R
-#define DOOR_GPIO_PDR_R   GPIO_PORTA_PDR_R
-#define DOOR_GPIO_DEN_R   GPIO_PORTA_DEN_R
-#define DOOR_SWITCH_PIN   (1U << 4) /* PA4: Magnetic door switch (other wire to GND) */
+#define DOOR_GPIO_RCGC SYSCTL_RCGCGPIO_R0
+#define DOOR_GPIO_PR SYSCTL_PRGPIO_R0
+#define DOOR_GPIO_DATA_R GPIO_PORTA_DATA_R
+#define DOOR_GPIO_DIR_R GPIO_PORTA_DIR_R
+#define DOOR_GPIO_AFSEL_R GPIO_PORTA_AFSEL_R // Alternate function select
+#define DOOR_GPIO_PUR_R GPIO_PORTA_PUR_R
+#define DOOR_GPIO_PDR_R GPIO_PORTA_PDR_R
+#define DOOR_GPIO_DEN_R GPIO_PORTA_DEN_R
+#define DOOR_SWITCH_PIN (1U << 4) /* PA4: Magnetic door switch (other wire to GND) */
 
 #define DEBOUNCE_MS 20u
 
@@ -45,7 +45,7 @@ void Door_Init(void)
     DOOR_GPIO_PDR_R &= ~DOOR_SWITCH_PIN;   // Disable pull-down
     DOOR_GPIO_DEN_R |= DOOR_SWITCH_PIN;    // Enable digital function
 
-    s_stable_open = Door_ReadRawOpen();
+    s_stable_open = Door_ReadRawOpen(); // Initialize stable state based on the current raw reading
     s_last_raw_open = s_stable_open;
     s_debounce_start_ms = SysTick_Millis();
     s_state_changed = false;

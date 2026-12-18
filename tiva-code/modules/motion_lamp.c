@@ -72,9 +72,8 @@ bool MotionLamp_IsEnabled(void)
     return s_enabled;
 }
 
-void MotionLamp_OnManualCommand(bool on)
+void MotionLamp_OnManualCommand(void)
 {
-    (void)on;
     s_lamp_auto_on = false;
     s_state_changed = false;
 }
