@@ -1,12 +1,11 @@
 /******************************************************************************
- * File    : bluetooth.h
- * Module  : HC-05 Bluetooth link (line-based ASCII protocol over UART1)
- * Target  : TM4C123GH6PM, IAR Embedded Workbench
- *
  * Wiring  : HC-05 TXD -> PB0 (U1Rx), HC-05 RXD <- PB1 (U1Tx), 9600 baud
- * Protocol: ASCII lines ending in '\n' (a '\r' immediately before it is ignored)
- *   App -> board : LAMP:1/0, PLUG:1/0, MOTION:1/0, LIMIT:<n>, STATUS?
- *   Board -> app : TEMP:27.5, DOOR:OPEN/CLOSED, ALARM:1/0, MOTION:1/0, ACK:<command>
+ * Protocol: ASCII lines ending in '\n' ('\r' is ignored anywhere)
+ *   App -> board : LAMP:1/0, PLUG:1/0, MOTION:1/0, SEC:1/0, BUZZER:1/0,
+ *                  LIMIT:<n>, MOTOR:OPEN/CLOSE/STOP/<0-100>, STATUS?
+ *   Board -> app : TEMP:27.5, DOOR:OPEN/CLOSED, ALARM:1/0, BUZZER:1/0,
+ *                  LAMP:1/0, MOTOR:<state>, MPOS:<pct>, ACK:<command>
+ *                  (STATUS? also sends PLUG, LIMIT, SEC and MOTION)
  *
  * This module only moves lines in and out. Parsing the commands and building
  * the replies is done in protocol.c
@@ -22,7 +21,6 @@
  ******************************************************************************/
 #ifndef BLUETOOTH_H
 #define BLUETOOTH_H
-
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -65,5 +63,4 @@ void Bluetooth_SendKeyInt(const char *key, int32_t value);
  * in printf: ("TEMP", 275) -> "TEMP:27.5\n", ("TEMP", -5) -> "TEMP:-0.5\n"
  */
 void Bluetooth_SendKeyFixed1(const char *key, int32_t value_x10);
-
 #endif 

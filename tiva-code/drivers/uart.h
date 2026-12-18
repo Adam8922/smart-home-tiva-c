@@ -5,7 +5,7 @@
  *
  * Pins    : PB0 = U1Rx  (connect to HC-05 TXD)
  *           PB1 = U1Tx  (connect to HC-05 RXD)
- * Format  : 8 data bits, no parity, 1 stop bit (8N1), baud set by UART1_Init
+ * Format  : 8N1, baud set by UART1_Init
  *
  * How it works
  *   RX: the UART1 interrupt moves every received byte from the hardware FIFO
@@ -14,12 +14,9 @@
  *   TX: UART1_WriteByte()/UART1_WriteString() put bytes into a software ring
  *       buffer; waits if full. The UART1 interrupt feeds the hardware FIFO
  *       until the buffer is empty
- *
- * IMPORTANT: UART1_Handler must be placed in the vector table (startup_ewarm.c, entry "UART1 Rx and Tx")
  ******************************************************************************/
 #ifndef UART_H
 #define UART_H
-
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -44,7 +41,7 @@ void UART1_Init(uint32_t sys_clk_hz, uint32_t baud);
  */
 void UART1_WriteByte(uint8_t byte);
 
-/** queue a '\0' erminated string for sending (the '\0' is not sent) */
+/** queue a '\0' terminated string for sending (the '\0' is not sent) */
 void UART1_WriteString(const char *str);
 
 /**
@@ -60,5 +57,4 @@ bool UART1_RecoverRx(void);
 
 /** UART1 interrupt handler, referenced from the vector table */
 void UART1_Handler(void);
-
 #endif
