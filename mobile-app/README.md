@@ -5,6 +5,7 @@ A Flutter app for monitoring and controlling the Tiva C smart-home controller ov
 ## Features
 
 - **Controls & Sensors dashboard:** View live temperature and door-contact state, with a prominent over-temperature warning and haptic alert.
+- **Phone buzzer:** The phone beeps and vibrates whenever the controller's buzzer is on (security buzzer `BUZZER:1` or over-temperature `ALARM:1`, the same rule as the firmware) and stops when both are clear or the Bluetooth link drops. It uses the alarm volume. In simulator mode it reacts to the injected alarm and buzzer states.
 - **Appliance controls:** Switch the 220 V lamp and power plug relays on or off. Changes are reflected after the controller acknowledges the command.
 - **Motion control:** Enable or disable motion-triggered lamp automation. Disabling it leaves the lamp in its current state.
 - **Voice commands:** Hold the microphone button while speaking, then release to send commands for the lamp, plug, motion sensor, window, temperature threshold, all relays, or security mode. For example, say “turn the motion sensor off” or “enable motion control.” “Of” is also accepted as a transcription of “off.”

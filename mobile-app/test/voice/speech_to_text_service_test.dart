@@ -124,6 +124,7 @@ class _StubSpeechService implements SpeechToTextService {
   @override
   Future<void> startListening({
     required SpeechTranscriptCallback onFinalResult,
+    SpeechTranscriptCallback? onPartialResult,
   }) async {}
 
   @override

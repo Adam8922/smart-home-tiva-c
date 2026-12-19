@@ -18,6 +18,7 @@ A Bluetooth-controlled smart-home prototype. A Flutter Android app (**SH-Control
 - **Controls & Sensors Dashboard:** Live room temperature, door contact badge, pessimistic relay toggles (updated on `ACK`), motion-lamp toggle, **Close All** quick action, and a **Window** card with Open/Stop/Close buttons and a 0–100% position slider.
 - **Temperature Threshold & Alerts:** Configurable limit (**15 °C – 50 °C**) with an in-app safety alarm banner and haptic feedback.
 - **Security Mode & Breach Banner:** Arm/disarm Security Mode from the dashboard header; an active door breach displays a high-visibility alert banner with haptic feedback and a **Silence** button (`BUZZER:0`).
+- **Phone Buzzer:** The phone beeps and vibrates (on the alarm volume stream) whenever the board's buzzer is on, using the same rule as the firmware (`s_active || temp_alarm`): a security breach (`BUZZER:1`) or the over-temperature alarm (`ALARM:1`). It stops when the buzzer is silenced, the alarm clears, or Bluetooth disconnects.
 - **Voice Command Control:** On-device English speech-to-text (`speech_to_text`) with interim transcript support for:
   - Lamp on/off (e.g., *"turn on the light"*, *"lamp off"*)
   - Power plug on/off (e.g., *"turn on the plug"*, *"outlet off"*)
