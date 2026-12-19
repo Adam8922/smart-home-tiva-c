@@ -9,7 +9,7 @@
  * SERVO_OPEN_US = 100 %. Motor_Update() moves the pulse a little every
  * 20 ms so the window opens slowly instead of jumping. */
 
-#define SERVO_CLOSED_US    1500   /* pulse for "closed" (one end)              */
+#define SERVO_CLOSED_US    1000   /* pulse for "closed" (one end)              */
 #define SERVO_OPEN_US      2000   /* pulse for "open"   (other end)            */
                                   /* swap the two values to reverse direction  */
 #define SERVO_STEP_US      10     /* pulse change per update                   */
