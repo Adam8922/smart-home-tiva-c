@@ -1,7 +1,6 @@
 #include "motor.h"
 #include "pwm.h"
 #include "systick.h"
-#include <stdbool.h>
 #include <stdint.h>
 
 #define SERVO_SPAN_US   (SERVO_OPEN_US - SERVO_CLOSED_US) /* negative if swapped */
@@ -20,6 +19,8 @@ static int32_t Motor_PercentToPulse(int32_t percent)
 }
 
 /* Set a new target pulse and start moving toward it */
+
+//percentage to pulse wwidth
 static void Motor_SetTarget(int32_t target_us)
 {
     bool opening;
@@ -42,7 +43,7 @@ static void Motor_SetTarget(int32_t target_us)
     s_motion = opening ? MOTOR_OPENING : MOTOR_CLOSING;
     s_changed = true;
 }
-
+//initialzing the motor
 void Motor_Init(void)
 {
     s_pulse_us = SERVO_CLOSED_US;   /* the servo jumps here at power-up */
@@ -53,7 +54,7 @@ void Motor_Init(void)
 
     PWM_Servo_Init((uint16_t)s_pulse_us);
 }
-
+//smooth movement
 void Motor_Update(void)
 {
     int32_t diff;
@@ -129,7 +130,7 @@ uint8_t Motor_GetPercent(void)
     }
     return (uint8_t)((done * 100 + (span / 2)) / span);
 }
-
+//identifying the motor state
 const char *Motor_StateText(void)
 {
     if (s_motion == MOTOR_OPENING)
