@@ -57,8 +57,7 @@ void PWM_Servo_Init(uint16_t pulse_us)
 
     /* 4. Generator 0 output A drives M0PWM0. */
     PWM0_0_CTL_R  = 0u;
-    PWM0_0_GENA_R = PWM_0_GENA_ACTLOAD_ONE
-                  | PWM_0_GENA_ACTCMPAD_ZERO;
+    PWM0_0_GENA_R = PWM_0_GENA_ACTLOAD_ONE| PWM_0_GENA_ACTCMPAD_ZERO;
     PWM0_0_LOAD_R = PWM_LOAD_VALUE;
     PWM0_0_CMPA_R = PWM_PulseToCmp(pulse_us);
 
