@@ -18,9 +18,9 @@ class PhoneBuzzerController {
   bool _sounding = false;
 
   PhoneBuzzerController({
-    required PhoneBuzzer buzzer,
+    required this._buzzer,
     ApplianceStateNotifier? notifier,
-  }) : _buzzer = buzzer {
+  }) {
     attachNotifier(notifier);
   }
 
