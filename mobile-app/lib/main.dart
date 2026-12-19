@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'alerts/alerts.dart';
 import 'state/state.dart';
 import 'storage/storage.dart';
 import 'transport/transport.dart';
@@ -19,6 +20,7 @@ class HomeAppliancesApp extends StatefulWidget {
   final DoorLogRepository? initialDoorLogRepository;
   final ScheduleRepository? initialScheduleRepository;
   final SpeechToTextService? initialSpeechService;
+  final PhoneBuzzer? initialPhoneBuzzer;
   final bool initialUseMock;
 
   const HomeAppliancesApp({
@@ -28,6 +30,7 @@ class HomeAppliancesApp extends StatefulWidget {
     this.initialDoorLogRepository,
     this.initialScheduleRepository,
     this.initialSpeechService,
+    this.initialPhoneBuzzer,
     this.initialUseMock = true,
   });
 
@@ -42,6 +45,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   late DoorLogRepository _doorLogRepository;
   late ScheduleRepository _scheduleRepository;
   late SpeechToTextService _speechService;
+  late PhoneBuzzerController _phoneBuzzerController;
   ThemeMode _themeMode = ThemeMode.system;
   bool _ownsNotifier = false;
   bool _ownsDoorLogRepository = false;
@@ -90,6 +94,12 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
     }
 
     _scheduleRepository.attachNotifier(_notifier);
+
+    // Buzz the phone whenever the board's hardware buzzer is buzzing.
+    _phoneBuzzerController = PhoneBuzzerController(
+      buzzer: widget.initialPhoneBuzzer ?? PlatformPhoneBuzzer(),
+      notifier: _notifier,
+    );
   }
 
   Future<void> _loadThemeMode() async {
@@ -124,6 +134,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
     if (_useMock == useMock && _ownsNotifier) return;
 
     _scheduleRepository.attachNotifier(null);
+    _phoneBuzzerController.attachNotifier(null);
 
     // Disconnect and tear down active link
     await _notifier.disconnect();
@@ -140,6 +151,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
       doorLogRepository: _doorLogRepository,
     );
     _scheduleRepository.attachNotifier(newNotifier);
+    _phoneBuzzerController.attachNotifier(newNotifier);
 
     setState(() {
       _useMock = useMock;
@@ -152,6 +164,7 @@ class _HomeAppliancesAppState extends State<HomeAppliancesApp> {
   @override
   void dispose() {
     _scheduleRepository.attachNotifier(null);
+    _phoneBuzzerController.dispose();
     if (_ownsNotifier) {
       _notifier.dispose();
     }
